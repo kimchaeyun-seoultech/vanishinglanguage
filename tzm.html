@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사라지는 사전 — 중부 아틀라스 타마지트어</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'Pretendard';font-weight:400;font-display:swap;src:url(Pretendard-Regular.woff2) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:500;font-display:swap;src:url(Pretendard-Medium.woff2) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:900;font-display:swap;src:url(Pretendard-Black.woff2) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:700;font-display:swap;src:url(Pretendard-Bold.woff2) format('woff2')}
+:root{
+  --bg:#efefec;--paper:#f7f7f5;--ink:#141414;--ink2:#3d3d3d;--mute:#85857f;--faint:#b9b9b4;--line:#dcdcd7;
+  --sea:#e0e0db;--land:#bdbdb6;
+  --bh:'Black Han Sans','Pretendard',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg)}
+body{font-family:'Pretendard',sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+a{color:inherit}
+
+/* 왼쪽: 픽셀 지도 */
+.map{position:fixed;left:0;top:0;width:42vw;height:100vh;background:var(--sea);overflow:hidden}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.map .pl{position:absolute;transform:translate(-50%,-50%);font-size:12.5px;font-weight:500;color:#6f6f69;white-space:nowrap;pointer-events:none;letter-spacing:.02em}
+.map .pl.big{font-size:15px;font-weight:700;color:#5d5d58;letter-spacing:.3em}
+.map .pl.dk{color:#f7f7f5;font-weight:700;background:#141414;padding:2px 6px}
+.map .pl.lt{color:#141414;font-weight:700;background:var(--sea);padding:2px 6px}
+.map .pl.isl{transform:translate(6px,-50%);color:#141414;font-weight:700}
+.map .pl.sea{font-style:normal;color:#a3a39d;letter-spacing:.35em}
+.map .gl{position:absolute;font-size:10px;font-weight:500;color:#a3a39d;pointer-events:none}
+.map .unused-inset{position:absolute;right:16px;bottom:16px;background:rgba(239,239,236,.85);padding:8px 8px 6px}
+.map .inset canvas{position:static;display:block;width:180px;height:72px}
+.map .inset small{display:block;font-size:9.5px;color:#85857f;margin-top:5px;font-weight:500}
+.map{cursor:grab;touch-action:none}.map.drag{cursor:grabbing}
+.home{position:absolute;left:16px;top:16px;z-index:3;width:32px;height:32px;display:grid;place-items:center;background:rgba(239,239,236,.92);color:var(--ink)}
+.home svg{width:17px;height:19px;fill:currentColor;display:block}
+.home:hover{background:var(--ink);color:var(--paper)}
+.zoom{position:absolute;right:16px;top:16px;display:flex;flex-direction:column;gap:1px;z-index:2}
+.zoom button{width:32px;height:32px;background:rgba(239,239,236,.92);font-size:18px;font-weight:700;line-height:1;color:var(--ink);display:grid;place-items:center}
+.zoom button:hover{background:var(--ink);color:var(--paper)}
+.zoom button.r{font-size:11px;letter-spacing:.02em}
+.map .mk{position:absolute;border:2px solid #141414;pointer-events:none}
+.langs{position:absolute;left:14px;top:14px;display:flex;flex-wrap:wrap;gap:4px;z-index:3;max-width:calc(100% - 70px)}
+.langs button{font-size:12px;font-weight:700;padding:5px 9px;background:rgba(247,247,245,.94);border:1px solid #c9c9c4;color:#3d3d3d}
+.langs button:hover{border-color:#141414;color:#141414}
+.langs button.on{background:#141414;border-color:#141414;color:#f7f7f5;cursor:default}
+.map .mk.o{border:2px solid #141414;background:rgba(247,247,245,.6);pointer-events:auto;cursor:pointer}
+.map .mkl.o{background:#f7f7f5;color:#141414;border:1.5px solid #141414;pointer-events:auto;cursor:pointer}
+.map .mkl.o:hover,.map .mk.o:hover+.mkl.o{background:#141414;color:#f7f7f5}
+.map .hit{position:absolute;width:28px;height:28px;pointer-events:auto;cursor:pointer}
+.map .rl{position:absolute;transform:translateY(-50%);font-size:13px;font-weight:700;color:#da261e;white-space:nowrap;pointer-events:none}
+.map .rl.go{pointer-events:auto;cursor:pointer}
+.map .rl.go:hover{text-decoration:underline}
+.map .mkl{position:absolute;transform:translate(10px,-50%);background:#141414;color:#f7f7f5;font-size:12px;font-weight:700;padding:3px 7px;white-space:nowrap;pointer-events:none}
+.map .hint{position:absolute;right:16px;bottom:14px;font-size:10.5px;font-weight:500;color:#9a9a94;pointer-events:none}
+.map .lbl{position:absolute;left:18px;bottom:12px;font-size:clamp(26px,2.8vw,40px);font-weight:500;letter-spacing:-.01em;color:#9a9a94;line-height:1;white-space:nowrap}
+
+/* 오른쪽: 한 화면에 */
+.side{margin-left:42vw;height:100vh;display:flex;flex-direction:column;padding:clamp(18px,3.2vh,34px) clamp(24px,3.6vw,56px) clamp(14px,2.4vh,24px)}
+.back{font-size:12.5px;font-weight:700;color:var(--mute);text-decoration:none;margin-bottom:clamp(8px,1.6vh,18px)}
+.back:hover{color:var(--ink)}
+.nav{display:flex;justify-content:space-between;align-items:baseline}
+.head{display:flex;align-items:center;gap:clamp(14px,1.8vw,28px);flex-wrap:wrap}
+h1{font-family:var(--bh);font-weight:400;font-size:clamp(54px,min(11vh,8vw),118px);line-height:.95;letter-spacing:-2px;word-break:keep-all}
+.facts{display:flex}
+.facts div{padding:2px 14px 2px 11px;border-left:1px solid var(--line)}
+.facts small{display:block;font-size:10px;color:var(--mute);font-weight:500;margin-bottom:5px;white-space:nowrap}
+.facts b{display:block;font-family:var(--bh);font-weight:400;font-size:18px;line-height:1;white-space:nowrap}
+.facts span{display:none}
+.desc{font-size:clamp(14.5px,min(2.2vh,1.45vw),19px);font-weight:700;line-height:1.55;letter-spacing:-.01em;margin:clamp(10px,2.4vh,26px) 0 clamp(12px,2.6vh,28px);max-width:760px;word-break:keep-all}
+#board{flex:1;min-height:0;--t:80px}
+.group+.group{margin-top:var(--gg,16px)}
+.glabel{display:flex;align-items:baseline;gap:9px;height:24px;margin-bottom:8px}
+.glabel b{font-family:var(--bh);font-weight:400;font-size:16px}
+.glabel span{font-size:11px;color:var(--mute)}
+.tiles{display:grid;grid-template-columns:repeat(var(--cols,6),calc(var(--t)*1.08));gap:var(--gap,8px)}
+.tile{position:relative;height:var(--t);background:var(--paper);border:1px solid var(--line);border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:border-color .2s,background .2s,transform .12s}
+.tile:hover{border-color:var(--ink)}
+.tile:active{transform:scale(.97)}
+.tile .k{position:absolute;left:7px;top:5px;font-size:9px;font-weight:700;color:var(--faint);letter-spacing:.04em}
+.tile .L{font-family:'Pretendard',sans-serif;font-weight:900;font-size:calc(var(--t)*.44);line-height:1;margin-top:calc(var(--t)*.02);transition:opacity .8s linear}
+.tile .s{font-size:clamp(9px,calc(var(--t)*.12),11px);font-weight:500;color:var(--mute);margin-top:calc(var(--t)*.07);max-width:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:opacity .8s linear}
+.tile .bar{position:absolute;left:10%;right:10%;bottom:calc(var(--t)*.09);height:1px;background:var(--line)}
+.tile .bar i{display:block;width:30%;height:2px;margin-top:-.5px;background:var(--ink);transition:width .6s}
+.tile.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.tile.on .L,.tile.on .s{opacity:1!important}.tile.on .bar{background:#444}.tile.on .bar i{background:var(--paper)}
+.tile.none{background:transparent;border:1px dashed #c4c4bf}
+.tile.none .L,.tile.none .s{color:var(--faint)}
+.tile.none .bar{display:none}
+#board.sm .tile .k{display:none}
+
+.cred{margin-top:clamp(10px,1.8vh,18px);padding-top:clamp(8px,1.2vh,12px);border-top:1px solid var(--line);font-size:10.5px;color:var(--mute);line-height:1.65}
+.cred b{color:var(--ink2)}
+.copy{margin-top:4px;font-size:10.5px;color:var(--faint);letter-spacing:.02em}
+
+
+/* 읽을거리: 인사말 다음, 글자 보기 전에 */
+#rd{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}
+#rd.on{opacity:1;visibility:visible;transition:opacity .45s ease}
+#rd .rl{width:42vw;flex:none;background:var(--ink);color:var(--paper);padding:clamp(28px,6vh,72px) clamp(24px,3.6vw,56px);display:flex;flex-direction:column;justify-content:space-between}
+#rd .rl small{font-size:13px;font-weight:700;color:#8f8f89;letter-spacing:.02em}
+#rd .rl h2{font-family:var(--bh);font-weight:400;font-size:clamp(44px,min(9vh,5.6vw),96px);line-height:1.02;letter-spacing:-1px;word-break:keep-all;margin-top:14px}
+#rd .rl .rh{font-family:var(--bh);font-weight:400;font-size:clamp(22px,min(3.6vh,2.3vw),36px);line-height:1.25;color:#3e8b94;word-break:keep-all}
+#rd .rr{flex:1;overflow-y:auto;padding:clamp(56px,14vh,150px) clamp(120px,10vw,170px) 40px clamp(24px,4vw,64px);display:flex;flex-direction:column}
+#rd .rp{max-width:640px;margin-bottom:clamp(18px,3.2vh,34px);opacity:0;transform:translateY(10px);transition:opacity .5s ease,transform .5s ease}
+#rd.on .rp{opacity:1;transform:none}
+#rd .rp b{display:block;font-size:13px;font-weight:700;color:#3e8b94;margin-bottom:8px;letter-spacing:.02em}
+#rd .rp p{font-size:clamp(15.5px,min(2.3vh,1.3vw),19px);font-weight:500;line-height:1.75;letter-spacing:-.01em;word-break:keep-all;color:var(--ink)}
+#rd .rs{max-width:640px;margin-top:auto;padding-top:18px;border-top:1px solid var(--line);font-size:11.5px;line-height:1.7;color:var(--mute)}
+#rd .rs a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--line)}
+#rd .rs a:hover{color:var(--ink)}
+#rd .rs strong{color:var(--ink2);font-weight:700;margin-right:6px}
+
+#rd .rl{position:relative;overflow:hidden;isolation:isolate}
+#rd .rl .ri{position:absolute;inset:0;z-index:-2;background:#141414 center/cover no-repeat;filter:grayscale(1) contrast(1.05);transform:scale(1.04);transition:transform 6s ease-out}
+#rd.on .rl .ri{transform:scale(1)}
+#rd .rl::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(20,20,20,.55) 0%,rgba(20,20,20,.25) 45%,rgba(20,20,20,.8) 100%)}
+#rd .rl small{color:#d6d6d0}
+#rd .rl .rh{color:#8fd0d8;text-shadow:0 1px 12px rgba(0,0,0,.35)}
+#rd .rl .rc{display:block;margin-top:14px;font-size:11px;line-height:1.5;color:#c9c9c3;text-decoration:none}
+#rd .rl .rc b{color:var(--paper);font-weight:700}
+#rd .rl .rc:hover{color:var(--paper)}
+@media (max-width:800px){#rd .rl{min-height:52vh}}
+#rd .go{position:absolute;right:clamp(24px,3.4vw,56px);top:50%;transform:translateY(-50%);width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--paper);cursor:pointer;border:0;padding:0;transition:background .2s,transform .2s}
+#rd .go svg{width:34px;height:34px}
+#rd .go:hover{transform:translateY(-50%) translateX(4px)}
+#rd .go:focus-visible{outline:3px solid #3e8b94;outline-offset:4px}
+#rd .go:hover{background:#3e8b94}
+.rdo{display:inline;background:none;border:0;padding:0;margin-left:6px;font:inherit;font-weight:700;color:#3e8b94;cursor:pointer;border-bottom:2px solid currentColor;line-height:1.2}
+.rdo:hover{color:var(--ink)}
+@media (max-width:800px){#rd{flex-direction:column;overflow-y:auto}#rd .rl{width:auto;gap:24px}#rd .rr{overflow:visible;padding:32px 24px 110px}#rd .go{position:fixed;top:auto;bottom:22px;right:20px;transform:none;width:64px;height:64px}#rd .go:hover{transform:translateX(4px)}}
+/* 글자 크게 보기 */
+#wv{position:fixed;inset:0;z-index:12;opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s;cursor:pointer}
+#wv.on{opacity:1;visibility:visible;transition:opacity .2s}
+#wv .ww{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:flex;align-items:flex-start;justify-content:center;font-family:'Black Han Sans','Pretendard',sans-serif;font-weight:400;line-height:1;color:#141414;white-space:nowrap;cursor:pointer}
+#wv .ww .c{display:inline-flex;justify-content:center;position:relative;flex:none;opacity:0;transform:translateY(.18em);transition:opacity .35s ease var(--d),transform .5s cubic-bezier(.2,1.5,.4,1) var(--d)}
+#wv.on .ww .c{opacity:1;transform:none}
+#wv .ww .c i{display:inline-block;font-style:normal;will-change:transform}
+#wv .ww .c.pf i,#wv .ww.pfw .c i{font-family:'Pretendard',sans-serif;font-weight:900}
+#wv .ww .c.hl{color:#3e8b94}
+#wv .ww .c svg.ac{position:absolute;left:50%;top:0;fill:currentColor;overflow:visible}
+#wv .ww .sp{width:.25em;flex:none}
+#wv .wm{position:absolute;left:0;right:0;font-family:'Pretendard',sans-serif;font-weight:800;color:#3e8b94;font-size:clamp(22px,4.6vh,52px);letter-spacing:-.02em;text-align:center;opacity:0;transform:translateY(8px);transition:opacity .4s ease .25s,transform .4s ease .25s}
+#wv.on .wm{opacity:1;transform:none}
+#wv .wm .en{font-weight:700;margin-left:.35em}
+#wv .wm .nt{display:block;font-size:13px;font-weight:600;color:#8a8a84;letter-spacing:0;margin-top:1.2vh}
+#view{position:fixed;inset:0;background:var(--bg);z-index:10;display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+#view.on{opacity:1;visibility:visible;transition:opacity .25s}
+.card{display:flex;flex-direction:column;align-items:center;text-align:center;width:min(640px,80vw)}
+.lt{display:flex;align-items:flex-end;gap:8px;font-family:'Pretendard',sans-serif;font-weight:900;line-height:.8;letter-spacing:-.02em}
+.lt .U{font-size:clamp(150px,21vh,230px)}
+.lt .l{font-size:clamp(56px,8vh,86px);margin-bottom:.02em}
+.vw{font-family:'Pretendard',sans-serif;font-weight:900;font-size:clamp(44px,7vh,66px);line-height:1;color:var(--faint);margin-top:34px;letter-spacing:-.5px}
+.vw em{font-style:normal;color:var(--ink)}
+.vm{font-size:19px;font-weight:700;margin-top:10px}
+.vm span{font-size:13px;font-weight:500;color:var(--mute);margin-left:6px}
+.vn{font-size:13.5px;color:var(--mute);line-height:1.7;margin-top:14px;min-height:1.7em;max-width:460px;word-break:keep-all}
+.vmiss{font-weight:900;font-size:28px;color:var(--faint);margin-top:40px}
+.play{width:86px;height:86px;background:transparent;margin-top:26px;display:grid;place-items:center;position:relative;transition:transform .12s}
+.play:hover{transform:scale(1.04)}
+.play:disabled{opacity:.35;cursor:default;transform:none}
+.play svg{position:absolute;inset:0;width:100%;height:100%}
+.play line{stroke:#c9c9c4;stroke-width:1.2}
+.play line.d{stroke:var(--ink)}
+.play .ic{width:16px;height:18px;position:relative}
+.arr{position:fixed;top:50%;transform:translateY(-50%);width:80px;height:120px;display:grid;place-items:center}
+.arr i{width:0;height:0;border-top:22px solid transparent;border-bottom:22px solid transparent;transition:transform .15s}
+.arr.p{left:20px}.arr.p i{border-right:36px solid var(--ink)}
+.arr.n{right:20px}.arr.n i{border-left:36px solid var(--ink)}
+.arr:hover i{transform:scale(1.12)}
+.x{position:fixed;top:22px;right:26px;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;color:var(--mute)}
+.x:hover{color:var(--ink)}
+.x svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.4}
+.cnt{position:fixed;bottom:24px;left:0;right:0;text-align:center;font-size:12px;font-weight:700;color:var(--faint);letter-spacing:.1em}
+
+@media (max-width:860px){
+  .map{position:relative;width:100%;height:46vh}
+  .side{margin-left:0;height:auto}
+  .arr{width:56px}.arr.p{left:4px}.arr.n{right:4px}
+}
+@font-face{font-family:'PretendardV';font-weight:45 930;font-display:block;src:url(PretendardVariable-hi.woff2) format('woff2')}
+/* 들어가기 전: 인사말 하나만 크게 */
+#hi{position:fixed;inset:0;z-index:40;background:#efefec;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s;cursor:pointer;overflow:hidden}
+#hi.on{opacity:1;visibility:visible;transition:opacity .45s ease}
+#hi canvas.ln{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#hi .ko,#hi .w{position:absolute;left:0;right:0;text-align:center;font-family:'Black Han Sans','Pretendard',sans-serif;font-weight:400;line-height:1;white-space:nowrap}
+#hi .ko{top:calc(68vh - 12vh);font-size:12vh;color:#3e8b94;letter-spacing:-.01em;opacity:0;transform:scale(.96);transition:opacity .45s ease,transform .6s cubic-bezier(.2,.7,.2,1);z-index:1}
+#hi.on .ko{opacity:1;transform:none}
+#hi .ko.gone{opacity:0!important;transform:scale(1.04)!important;filter:blur(8px);transition:opacity .28s ease,transform .3s ease,filter .3s ease}
+#hi .w{top:calc(66vh - 18vh);font-size:18vh;color:#141414;letter-spacing:0;z-index:3;opacity:0;transition:opacity .3s ease;display:flex;justify-content:center;align-items:flex-start;gap:0}
+#hi .w.show{opacity:1}
+#hi .w.pf{font-family:'Pretendard',sans-serif;font-weight:900}
+#hi .w .lt{display:inline-flex;justify-content:center;position:relative;margin:0;flex:none}
+#hi .w .sp{display:inline-block;flex:none;width:.2em}
+#hi .w i{display:inline-block;font-style:normal;transform-origin:50% 100%;will-change:transform}
+#hi .w .acc{position:absolute;left:50%;top:-.02em;transform:translate(-50%,0);display:block}
+#hi .w .acc.ac,#hi .w .acc.gr{width:.13em;height:.2em;background:#141414;top:-.06em}
+#hi .w .acc.ac{clip-path:polygon(55% 0,100% 0,45% 100%,0 100%)}
+#hi .w .acc.gr{clip-path:polygon(0 0,45% 0,100% 100%,55% 100%)}
+#hi .w .acc.car{width:.24em;height:.1em;background:#141414;top:-.02em;clip-path:polygon(0 0,30% 0,50% 45%,70% 0,100% 0,65% 100%,35% 100%)}
+#hi .w .acc.ej{width:.08em;height:.16em;background:#141414;top:-.1em;border-radius:.04em .04em 0 0;clip-path:polygon(0 0,100% 0,100% 55%,40% 100%,10% 100%,35% 55%,0 55%)}
+#hi .w .acc.ring{width:.2em;height:.2em;border:.055em solid #141414;border-radius:50%;top:-.1em;box-sizing:border-box}
+#hi.out .w,#hi.out canvas.ln{opacity:0;transition:opacity .5s ease}
+.og{display:inline-block;height:1em;vertical-align:-.21em;fill:currentColor;overflow:visible}
+</style>
+</head>
+<body>
+<div id="rd" role="dialog" aria-modal="true" aria-label="왜 사라지고 있나"><div class="rl"><div class="ri" id="rdi"></div><div><small>왜 사라지고 있나</small><h2 id="rdn"></h2></div><div><div class="rh" id="rdh"></div><a class="rc" id="rdc" target="_blank" rel="noopener"></a></div></div><div class="rr"><div id="rdp"></div><button class="go" id="rdgo" type="button" aria-label="글자 보러 가기" title="글자 보러 가기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button><div class="rs" id="rds"></div></div></div>
+<div id="hi" aria-live="polite"><div class="ko">안녕하세요</div><div class="w"></div><canvas class="ln"></canvas></div>
+<div class="map" id="mapbox"><canvas id="map"></canvas><a class="home" href="index.html" aria-label="처음으로"><svg viewBox="0 0 905 1026" aria-hidden="true"><path d="M315 2L445 132L357 222H505A402 402 0 0 1 505 1024V837A215 215 0 0 0 505 408H357L445 498L315 630L2 317Z"/></svg></a><div id="pls"></div><div class="zoom"><button id="zin" aria-label="확대">+</button><button id="zout" aria-label="축소">−</button><button class="r" id="zre" aria-label="원래대로">⟲</button><button class="r" id="zw" aria-label="세계 전체">세계</button></div></div>
+<main class="side">
+  <header class="head"><h1>중부 아틀라스 타마지트어</h1><div class="facts"><div><small>위기 정도</small><b>위협받음</b><span>Ethnologue 6b</span></div><div><small>화자</small><b>약 310만 명</b><span>2020</span></div><div><small>글자</small><b>19개</b><span>모음 6 · 자음 13</span></div></div></header>
+  <p class="desc">모로코 중부 아틀라스산맥 일대에서 쓰는 베르베르어이다. 화자는 많지만 위협받는 언어로 분류되고, 학교에서는 티피나그 문자로 가르친다.</p>
+  <div id="board"><div class="group"><div class="glabel"><b>모음</b></div><div class="tiles" id="vowels"></div></div>
+  <div class="group"><div class="glabel"><b>자음</b></div><div class="tiles" id="cons"></div></div></div>
+  <div class="cred">
+    <b>음성</b> 1973년 녹음, UCLA Phonetics Lab Archive · 단어 단위 분할 VoxAngeles (Chodroff 외, 2024), CC BY-NC 4.0. 단어 표기는 녹음 당시 기록을 따름.<br>
+    <b>자료</b> Ethnologue (Glottolog 인용), Wikipedia “Central Atlas Tamazight”
+    <div class="copy">© 2026 The Vanishing Dictionary. All rights reserved.</div>
+  </div>
+</main>
+
+<div id="wv" aria-hidden="true"><div class="ww" id="ww"></div><div class="wm" id="wm"></div></div>
+</div>
+
+<script>
+(()=>{
+const LETTERS=[{"id": "a", "L": "a", "l": "a", "type": "v", "word": "ad̠̣ar", "cl": ["a", "d̠̣", "a", "r"], "hl": [0, 2], "mean": "발", "en": "foot", "src": "tzm-000-019.mp3", "init": true}, {"id": "e", "L": "e", "l": "e", "type": "v", "word": "mmet̠", "cl": ["m", "m", "e", "t̠"], "hl": [2], "mean": "죽다", "en": "die", "src": "tzm-000-003.mp3", "init": false, "note": "첫 글자 녹음 없음 · 이 글자가 든 단어로 대신함"}, {"id": "i", "L": "i", "l": "i", "type": "v", "word": "iqqaz", "cl": ["i", "q", "q", "a", "z"], "hl": [0], "mean": "그가 판다", "en": "he digs", "src": "tzm-000-011.mp3", "init": true}, {"id": "u", "L": "u", "l": "u", "type": "v", "word": "ur", "cl": ["u", "r"], "hl": [0], "mean": "~않다", "en": "not", "src": "tzm-000-029.mp3", "init": true}, {"id": "y", "L": "y", "l": "y", "type": "v", "word": "y", "cl": ["y"], "hl": [0], "mean": "~ 안에", "en": "in", "src": "tzm-000-001.mp3", "init": true}, {"id": "x", "L": "ə", "l": "ə", "type": "v", "word": "ddər", "cl": ["d", "d", "ə", "r"], "hl": [2], "mean": "살아 있다", "en": "be alive", "src": "tzm-000-014.mp3", "init": false, "note": "첫 글자 녹음 없음 · 이 글자가 든 단어로 대신함"}, {"id": "b", "L": "b", "l": "b", "type": "c", "word": "bədd", "cl": ["b", "ə", "d", "d"], "hl": [0], "mean": "서다, 멈추다", "en": "stand, stop", "src": "tzm-000-026.mp3", "init": true}, {"id": "d", "L": "d", "l": "d", "type": "c", "word": "ddər", "cl": ["d", "d", "ə", "r"], "hl": [0, 1], "mean": "살아 있다", "en": "be alive", "src": "tzm-000-014.mp3", "init": true}, {"id": "d2", "L": "d̠", "l": "d̠", "type": "c", "word": "d̠ad̠", "cl": ["d̠", "a", "d̠"], "hl": [0, 2], "mean": "여기", "en": "here", "src": "tzm-000-038.mp3", "init": true}, {"id": "m", "L": "m", "l": "m", "type": "c", "word": "mma", "cl": ["m", "m", "a"], "hl": [0, 1], "mean": "어머니", "en": "mother", "src": "tzm-000-015.mp3", "init": true}, {"id": "n", "L": "n", "l": "n", "type": "c", "word": "nnaɣ", "cl": ["n", "n", "a", "ɣ"], "hl": [0, 1], "mean": "싸우다", "en": "fight", "src": "tzm-000-010.mp3", "init": true}, {"id": "q", "L": "q", "l": "q", "type": "c", "word": "qqar", "cl": ["q", "q", "a", "r"], "hl": [0, 1], "mean": "딱딱하고 마르다", "en": "be hard and dry", "src": "tzm-000-005.mp3", "init": true}, {"id": "r", "L": "r", "l": "r", "type": "c", "word": "rbєa", "cl": ["r", "b", "є", "a"], "hl": [0], "mean": "넷", "en": "four", "src": "tzm-000-018.mp3", "init": true}, {"id": "s", "L": "s", "l": "s", "type": "c", "word": "sel", "cl": ["s", "e", "l"], "hl": [0], "mean": "듣다", "en": "hear", "src": "tzm-000-013.mp3", "init": true}, {"id": "t", "L": "t", "l": "t", "type": "c", "word": "ttəd̠̣", "cl": ["t", "t", "ə", "d̠̣"], "hl": [0, 1], "mean": "젖을 빨다", "en": "suckle", "src": "tzm-000-023.mp3", "init": true}, {"id": "t2", "L": "t̠", "l": "t̠", "type": "c", "word": "t̠iṭṭ", "cl": ["t̠", "i", "ṭ", "ṭ"], "hl": [0], "mean": "눈", "en": "eye", "src": "tzm-000-040.mp3", "init": true}, {"id": "w", "L": "w", "l": "w", "type": "c", "word": "wsəє", "cl": ["w", "s", "ə", "є"], "hl": [0], "mean": "넓다", "en": "wide", "src": "tzm-000-037.mp3", "init": true}, {"id": "x2", "L": "ɣ", "l": "ɣ", "type": "c", "word": "ɣər", "cl": ["ɣ", "ə", "r"], "hl": [0], "mean": "~에, ~로", "en": "at, to", "src": "tzm-000-000.mp3", "init": true}, {"id": "x3", "L": "є", "l": "є", "type": "c", "word": "єari", "cl": ["є", "a", "r", "i"], "hl": [0], "mean": "숲", "en": "woods", "src": "tzm-000-020.mp3", "init": true}];
+const MAP={"label": "ⵜⴰⵎⴰⵣⵉⵖⵜ", "rows": ["000000000000000000000000000000000000000000011111111111111000000000000000000000000000000000000000000010000000000000000000", "000000010001000000000000000000000000000000000011111111100000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000011111111100000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000001000000000111111100000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000110000000000000000000001000000000000000000000000000000000000000000000", "000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000", "000000000000000000000000000000000000000000000000000000111000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000100000000001111100000000000000000000000000000000000000000000000000000000100000", "000000000000000000000000000000001000000000000000011111111000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000001111111111111000000000000000000000000000000000000000000000000000010000000000", "000000000000000000000000000000000000000000001111111111111000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000001111111111111100000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000011111111111111110000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000011111111111111110000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000011111111111111110000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000011111111111111111000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000111111111111111111100000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000111111111111111111110000000000000000000000000000000000000000000000000100000000", "000000000000000000000000000010000000000000111111111111111111111000000000000000000000000000000000001000000001000000000000", "000000000000000000000000000000000000001001111111111111111111111100000000000000000000000000000000000000000001000000000000", "000000000000000000000000000000000000000001111111111111111111111110000000000000000000000000000000000000000011000000000000", "000000000000000000000000000000000000000011111111111111111111111111000000000000000000000000000000000000000111000000000000", "010000000000000000000000000000000000000011111111111111111111111111110000000000000000000000001000000000001111100000000000", "000000000000000000000000000000000000000011111111111111111111111111111000000000000000001100011100000000111111100000000000", "000000000000000000000000000000000000000011111111111111111111111111111111000000000001111111111111110011111111110000000000", "000000000000100000000000000000000000000111111111111111111111111111111111111110011111111111111111111111111111110000000000", "000000000000000000000000000000000000000111111111111111111111111111111111111111111111111111111111111111111111111100000011", "000000000000000000000000000000000000001111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000010000000001111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000000000001111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000000000011111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000000010011111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000100000000011111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000000000111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000000000111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000000001111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000000001111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000000001111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000000011111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000000011111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000100000000000000000000111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000000111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000001111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000001111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000011111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000011111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000000111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000001111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000001111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000010000000000011111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000011111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000000111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000010000000111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000001111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "000000000000000000000000011111111111111111111111111111111112222211111111111111111111111111111111111111111111111111111111", "000000000000000000000000111111111111111111111111111111222222222222211111111111111111111111111111111111111111111111111111", "000000000000000000000001111111111111111111111111122222222222222222221111111111111111111111111111111111111111111111111111", "000000000000000000000011111111111111111111111111212222222222222222222111111111111111111111111111111111111111111111111111", "000000000000000000000111111111111111111111111122222222222222222222222211111111111111111111111111111111111111111111111111", "000000000000000000001111111111111111111111111222122222222222222222222222111111111111111111111111111111111111111111111111", "000000000000000000111111111111111111111111122222222222222222222222222222221111111111111111111111111111111111111111111111", "000000000000000011111111111111111111111112222222222222222222222222222222222121111111111111111111111111111111111111111111", "000000000000000111111111111111111111111122222222222222222222222222222222222222211111111111111111111111111111111111111111", "000000000000111111111111111111111111112222222222222222222222222222222222222222222111111111111111111111111111111111111111", "000000000001111111111111111111111111122222222222222222222222222222222222222222222211111111111111111111111111111111111111", "000000001111111111111111111111111111122222222222222222222222222222222222222222222221111111111111111111111111111111111111", "000000111111111111111111111111111111222222222222222222222222222222222222222222222221111111111111111111111111111111111111", "000011111111111111111111111111111111222222222222222222222222222222222222222222222222111111111111111111111111111111111111", "001111111111111111111111111111111112222222222222222222222222222222222222222222222222111111111111111111111111111111111111", "111111111111111111111111111111111112222222222222222222222222222222222222222222222222111111111111111111111111111111111111", "111111111111111111111111111111111122222222222222222222222222222222222222222222222222211111111111111111111111111111111111", "111111111111111111111111111111111122222222222222222222222222222222222222222222222222211111111111111111111111111111111111", "111111111111111111111111111111111122222222222222222222222222222222222222222222222222211111111111111111111111111111111111", "111111111111111111111111111111111122222212212222222222222222222222222222222222222222211111111111111111111111111111111111", "111111111111111111111111111111111222222222222222222222222222222222222222222222222222221111111111111111111111111111111111", "111111111111111111111111111111111222222222222222222222222222222222222222222222222222222111111111111111111111111111111111", "111111111111111111111111111111111222222222222222222222222222222222222222222222222222222111111111111111111111111111111111", "111111111111111111111111111111111222222222222222222222222222222222222222222222222222222111111111111111111111111111111111", "111111111111111111111111111111111222222222222222222222222222222222222222222222222122222211111111111111111111111111111111", "111111111111111111111111111111112222222222222222222222222222222222222222222222222222222211111111111111111111111111111111", "111111111111111111111111111111112222222222222222222222222222222222222222222222222222222211111111111111111111111111111111", "111111111111111111111111111111111222222222222222222222222222222222222222222222222222222211111111111111111111111111111111", "111111111111111111111111111111111222222222122222222222222222222222222222222222122222222211111111111111111111111111111111", "111111111111111111111111111111111122222222222222222221222222222222222222222222222222222211111111111111111111111111111111", "111111111111111111111111111111111112222222222222222222222222222222222222222222222222222111111111111111111111111111111111", "111111111111111111111111111111111112222222222222222222222222222222222222222222222222222111111111111111111111111111111111", "111111111111111111111111111111111112222222222222222222222222222222222222222222222222222111111111111111111111111111111111", "111111111111111111111111111111111112222222222222222222222222222222222222222222222222222111111111111111111111111111111111", "111111111111111111111111111111111112222222222222222222222222222222222222222222222222221111111111111111111111111111111111", "111111111111111111111111111111111111222222222222222222222222222222222222222222222222221111111111111111111111111111111111", "111111111111111111111111111111111111222222222222222222222222222222222222222222222222211111111111111111111111111111111111", "111111111111111111111111111111111111122222222222222222222222222222222222222222222222211111111111111111111111111111111111", "111111111111111111111111111111111111122222222222222222222222222222222222222222222222111111111111111111111111111111111111", "111111111111111111111111111111111111111122222222222222222221222222222222222222222221111111111111111111111111111111111111", "111111111111111111111111111111111111111112222222222222222222222222222222222222221211111111111111111111111111111111111111", "111111111111111111111111111111111111111111222222222222222222222222222222222222221111111111111111111111111111111111111111", "111111111111111111111111111111111111111111222222222222222222222222222222222222211111111111111111111111111111111111111111", "111111111111111111111111111111111111111111122222222222222222222222222222222222111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111222222222222222222222222222222222221111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111122222222222222222222222222122222221111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111112222222222222222222222222222221111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111221222222222222222222222221111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111112222222222222222222111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111112222212122222221111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111112222211111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"], "two": false, "b": [0.4777276853571368, 0.3920311317351373, 0.4933834257539743, 0.41290545226425407], "labels": [[33.0, -5.2, "중부 아틀라스"], [34.03, -4.98, "페스"], [30.9, -6.6, "모로코"], [34.6, -7.6, "대서양"]], "c": [-5.2, 33.1]};
+const $=id=>document.getElementById(id);
+
+/* ── 픽셀 지도 (메르카토르, 세계까지 축소) ── */
+const NAME='중부 아틀라스 타마지트어', CUR='tzm', OTHERS=[{"k": "haw", "nm": "하와이어", "lat": 20.276, "lon": -156.362, "href": "haw.html"}, {"k": "lkt", "nm": "라코타어", "lat": 44.542, "lon": -101.818, "href": "lkt.html"}, {"k": "gla", "nm": "게일어", "lat": 57.279, "lon": -6.009, "href": "gla.html"}, {"k": "cha", "nm": "차모로어", "lat": 14.147, "lon": 145.149, "href": "cha.html"}, {"k": "jje", "nm": "제주어", "lat": 33.38, "lon": 126.55, "href": "jje.html"}, {"k": "afn", "nm": "디파카어", "lat": 4.586, "lon": 7.529, "href": "afn.html"}, {"k": "cbv", "nm": "카쿠아어", "lat": 1.25, "lon": -69.93, "href": "cbv.html"}, {"k": "col", "nm": "콜럼비아-모지스어", "lat": 48.46, "lon": -118.93, "href": "col.html"}, {"k": "lad", "nm": "라디노어", "lat": 40.01, "lon": 28.251, "href": "lad.html"}, {"k": "cji", "nm": "차말어", "lat": 42.54, "lon": 45.97, "href": "cji.html"}, {"k": "bfq", "nm": "바다가어", "lat": 11.36, "lon": 76.66, "href": "bfq.html"}, {"k": "sbc", "nm": "켈레어", "lat": -2.076, "lon": 147.062, "href": "sbc.html"}, {"k": "tzm", "nm": "중부 아틀라스 타마지트어", "lat": 33.03, "lon": -5.2, "href": "tzm.html"}, {"k": "eus", "nm": "바스크어", "lat": 42.91, "lon": -1.944, "href": "eus.html"}];
+const mc=$('map'), box=$('mapbox'), pls=$('pls');
+const R=MAP.rows.length, C=MAP.rows[0].length, B=MAP.b;
+const SEA='#e0e0db', COL=[null,'#bdbdb6','#151515'];
+// 상세 지도를 이미지로
+const loc=document.createElement('canvas'); loc.width=C; loc.height=R;
+(()=>{const g=loc.getContext('2d'); MAP.rows.forEach((r,y)=>[...r].forEach((v,x)=>{g.fillStyle=v==='0'?SEA:COL[+v];g.fillRect(x,y,1,1);}));})();
+const world=new Image(); world.src='world.png'; world.onload=()=>drawMap();
+const mx=lo=>(lo+180)/360, my=la=>{const r=la*Math.PI/180;return (Math.PI-Math.log(Math.tan(Math.PI/4+r/2)))/(2*Math.PI);};
+const ila=y=>(2*Math.atan(Math.exp(Math.PI-y*2*Math.PI))-Math.PI/2)*180/Math.PI;
+let S0=1, S=1, CX=(B[0]+B[2])/2, CY=(B[1]+B[3])/2, init=false;
+function bounds(W,H){ S0=Math.max(W/(B[2]-B[0]), H/(B[3]-B[1])); }
+const SMIN=()=>Math.min(mc.clientWidth,mc.clientHeight)*0.95, SMAX=()=>S0*3;
+function clampC(W,H){
+  const hw=W/2/S, hh=H/2/S;
+  CX=hw>=.5?.5:Math.max(hw,Math.min(1-hw,CX));
+  CY=hh>=.5?.5:Math.max(hh,Math.min(1-hh,CY));
+}
+const P=(X,Y,W,H)=>[W/2+(X-CX)*S, H/2+(Y-CY)*S];
+const BIG=['미국','캐나다','스페인','프랑스','스코틀랜드','아일랜드','잉글랜드'];
+const SEAS=['태평양','북태평양','멕시코만','허드슨만','대서양','필리핀해','비스케이만'];
+function niceStep(spanDeg){const c=[.25,.5,1,2,5,10,15,30,60];for(const v of c)if(spanDeg/v<=6)return v;return 60;}
+function drawMap(){
+  const d=devicePixelRatio||1, W=mc.clientWidth, H=mc.clientHeight;
+  if(!init){bounds(W,H);S=S0;init=true;}
+  if(mc.width!==Math.round(W*d)||mc.height!==Math.round(H*d)){mc.width=Math.round(W*d);mc.height=Math.round(H*d);}
+  const g=mc.getContext('2d'); g.setTransform(d,0,0,d,0,0); g.imageSmoothingEnabled=false;
+  g.fillStyle=SEA; g.fillRect(0,0,W,H);
+  const [wx,wy]=P(0,0,W,H);
+  if(world.complete&&world.naturalWidth)g.drawImage(world,wx,wy,S,S);
+  const [lx,ly]=P(B[0],B[1],W,H), lw=(B[2]-B[0])*S, lh=(B[3]-B[1])*S;
+  // 상세 지도: 확대했을 때만 (멀리서는 세계 지도 + 검은 지역만)
+  const zoomedOut=S<S0*.45;
+  if(!zoomedOut) g.drawImage(loc,lx,ly,lw,lh);
+
+  // 경위선
+  const lonL=(mx(0)*0+((0-W/2)/S+CX))*360-180, lonR=((W/2)/S+CX)*360-180;
+  const latT=ila((-H/2)/S+CY), latB=ila((H/2)/S+CY);
+  const st=niceStep(Math.max(lonR-lonL,latT-latB)); let h='';
+  g.strokeStyle='rgba(20,20,20,.16)'; g.lineWidth=1; g.setLineDash([2,4]);
+  const fmt=(v,p,n)=>{const a=Math.abs(+v.toFixed(2));return a+'°'+(v>0?p:v<0?n:'');};
+  for(let lo=Math.ceil(lonL/st)*st;lo<=lonR;lo+=st){const [x]=P(mx(lo),0,W,H);g.beginPath();g.moveTo(Math.round(x)+.5,0);g.lineTo(Math.round(x)+.5,H);g.stroke();}
+  for(let la=Math.ceil(Math.max(latB,-80)/st)*st;la<=Math.min(latT,80);la+=st){const [,y]=P(0,my(la),W,H);g.beginPath();g.moveTo(0,Math.round(y)+.5);g.lineTo(W,Math.round(y)+.5);g.stroke();}
+  g.setLineDash([]);
+  // 지명
+  if(!zoomedOut){
+    MAP.labels.forEach(([la,lo,t])=>{
+      const [x,y]=P(mx(lo),my(la),W,H); if(x<30||x>W-30||y<20||y>H-20)return;
+      if(x<380&&y>H-80)return;
+      const c=Math.floor((mx(lo)-B[0])/(B[2]-B[0])*C), r=Math.floor((my(la)-B[1])/(B[3]-B[1])*R);
+      const onDark=MAP.rows[r]&&MAP.rows[r][c]==='2';
+      const cls=SEAS.includes(t)?'sea':BIG.includes(t)?'big':MAP.two?'isl':onDark?'dk':'lt';
+      h+=`<span class="pl ${cls}" style="left:${x}px;top:${y}px">${t}</span>`;
+    });
+  }
+  // 사라지는 언어 자리: 멀리서는 빨간 점만, 가까이 가면 이름도
+  const near=S>=SMIN()*2.2;
+  OTHERS.forEach(o=>{ if(o.k===CUR&&!zoomedOut)return;
+    const [x,y]=P(mx(o.lon),my(o.lat),W,H); if(x<-40||x>W+40||y<-20||y>H+20)return;
+    const sz=Math.max(7,Math.min(14,S/SMIN()*4));
+    g.fillStyle='#da261e'; g.fillRect(Math.round(x-sz/2),Math.round(y-sz/2),sz,sz);
+    if(o.k!==CUR) h+=`<span class="hit go" data-k="${o.k}" style="left:${x-14}px;top:${y-14}px"></span>`;
+    if(near||o.k===CUR&&false) h+=`<span class="rl${o.k===CUR?'':' go'}" data-k="${o.k}" style="left:${x+sz/2+6}px;top:${y}px">${o.nm}</span>`;
+  });
+  pls.innerHTML=h;
+}
+function zoomAt(f,cx,cy){
+  const W=mc.clientWidth,H=mc.clientHeight, ns=Math.max(SMIN(),Math.min(SMAX(),S*f));
+  const X=CX+(cx-W/2)/S, Y=CY+(cy-H/2)/S; S=ns; CX=X-(cx-W/2)/S; CY=Y-(cy-H/2)/S; clampC(W,H); drawMap();
+}
+let anim=null;
+function flyTo(ts,tx,ty,dur=600){
+  return new Promise(res=>{cancelAnimationFrame(anim); const s0=S,x0=CX,y0=CY,t0=performance.now();
+  (function st(t){const p=Math.min(1,(t-t0)/dur),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+    S=Math.exp(Math.log(s0)+(Math.log(ts)-Math.log(s0))*e); CX=x0+(tx-x0)*e; CY=y0+(ty-y0)*e; clampC(mc.clientWidth,mc.clientHeight); drawMap(); if(p<1)anim=requestAnimationFrame(st); else res();})(t0);});
+}
+// 다른 사라지는 언어로: 메인 화면처럼 인사말이 먼저 뜨고 넘어간다
+const HI={haw:'Aloha',lkt:'Háu',gla:'Halò',cha:'Håfa adai',eus:'Kaixo',jje:'혼저옵서',col:'t̓il x̌əšt',lad:'Buenos diyas',bfq:'Namaskar',tzm:'Azul',cji:'Assalamu'}, PROS={"haw":{"dt":0.009977324263038548,"p":[0.2,0.26,0.32,0.39,0.41,0.44,0.46,0.48,0.51,0.53,0.55,0.56,0.56,0.56,0.55,0.54,0.52,0.49,0.45,0.41,0.37,0.33,0.28,0.24,0.2,0.16,0.12,0.09,0.07,0.04,0.01,-0.01,-0.04,-0.06,-0.08,-0.1,-0.11,-0.12,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.14,-0.15,-0.15,-0.17,-0.19,-0.2,-0.23,-0.25,-0.27,-0.29,-0.3,-0.32,-0.33,-0.34,-0.35,-0.36,-0.37,-0.38,-0.39,-0.4,-0.4,-0.41,-0.41,-0.42,-0.42,-0.42,-0.42,-0.42,-0.42,-0.36,-0.3,-0.24],"l":[0.4,0.68,0.82,0.92,0.97,0.97,0.94,0.92,0.93,0.92,0.89,0.85,0.79,0.73,0.67,0.61,0.59,0.57,0.57,0.58,0.56,0.56,0.57,0.6,0.63,0.66,0.67,0.67,0.67,0.66,0.65,0.64,0.62,0.59,0.55,0.49,0.43,0.36,0.29,0.2,0.13,0.08,0.06,0.05,0.05,0.07,0.1,0.15,0.2,0.25,0.29,0.31,0.33,0.34,0.35,0.35,0.35,0.34,0.34,0.34,0.35,0.35,0.35,0.34,0.33,0.31,0.29,0.28,0.26,0.24,0.22,0.2,0.19,0.17,0.15,0.14,0.13,0.11,0.07],"v":[0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"on":[0.0,0.758],"seg":[[0.01,0.14],[0.14,0.22],[0.22,0.409],[0.409,0.469],[0.469,0.758]],"shape":[[115,290],[42,250],[125,150],[48,105],[215,85]]},"lkt":{"dt":0.009977324263038548,"p":[-0.01,-0.01,-0.01,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.01,0.01,0.05,0.09,0.14,0.19,0.24,0.31,0.35,0.4,0.44,0.48,0.5,0.52,0.52,0.5,0.48,0.44,0.39,0.34,0.27,0.22,0.12,0.03,-0.07,-0.16,-0.26,-0.35,-0.44,-0.49,-0.53,-0.57,-0.6,-0.62,-0.63,-0.64,-0.64,-0.63,-0.61,-0.59,-0.56,-0.54,-0.52,-0.49,-0.45,-0.41,-0.35,-0.3,-0.23,-0.15,-0.07,0.01,0.08,0.15,0.21,0.26,0.3,0.33,0.35,0.31,0.26,0.21],"l":[0.09,0.14,0.16,0.16,0.15,0.13,0.12,0.11,0.11,0.11,0.12,0.13,0.13,0.13,0.14,0.14,0.15,0.16,0.19,0.23,0.29,0.37,0.47,0.58,0.68,0.75,0.79,0.79,0.76,0.73,0.73,0.75,0.78,0.81,0.86,0.91,0.94,0.97,0.98,0.99,0.97,0.95,0.89,0.85,0.77,0.7,0.63,0.58,0.55,0.53,0.51,0.49,0.46,0.43,0.41,0.39,0.39,0.39,0.39,0.39,0.38,0.38,0.39,0.41,0.43,0.45,0.47,0.49,0.51,0.51,0.51,0.49,0.46,0.41,0.33,0.26,0.18,0.12,0.09,0.05],"v":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"on":[0.01,0.768],"seg":[[0.0,0.2],[0.2,0.469],[0.469,0.748]],"shape":[[101,100],[205,145],[55,80]]},"gla":{"dt":0.009977324263038548,"p":[-0.13,-0.17,-0.2,-0.23,-0.23,-0.23,-0.23,-0.23,-0.2,-0.17,-0.14,-0.1,-0.07,-0.04,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.01,0.04,0.06,0.1,0.15,0.23,0.3,0.36,0.42,0.48,0.55,0.61,0.67,0.73,0.81,0.89,0.96,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.96,0.8,0.64],"l":[0.02,0.04,0.06,0.07,0.08,0.08,0.09,0.13,0.28,0.5,0.72,0.88,0.96,1.0,0.99,0.98,0.94,0.87,0.77,0.63,0.48,0.33,0.25,0.22,0.21,0.21,0.22,0.23,0.24,0.25,0.25,0.24,0.23,0.22,0.21,0.21,0.21,0.22,0.22,0.22,0.21,0.2,0.2,0.2,0.21,0.21,0.2,0.18,0.16,0.13,0.11,0.09,0.07,0.06,0.05,0.05,0.05,0.05,0.04,0.04,0.03,0.02,0.02,0.01,0.01,0.01,0.01,0.01,0.02,0.05,0.11,0.17,0.22,0.23,0.24,0.21,0.17,0.13,0.1,0.08,0.05,0.04,0.02],"v":[0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1],"on":[0.07,0.768],"seg":[[0.08,0.1],[0.1,0.21],[0.21,0.269],[0.269,0.399]],"shape":[[138,100],[59,192],[65,308],[105,162]]},"cha":{"dt":0.009977324263038548,"p":[0.2,0.21,0.23,0.24,0.21,0.17,0.11,0.07,0.06,0.04,0.03,0.02,0.0,0.01,-0.0,-0.01,-0.02,-0.03,-0.04,-0.05,-0.06,-0.07,-0.08,-0.09,-0.1,-0.11,-0.11,-0.11,-0.11,-0.11,-0.11,-0.11,-0.11,-0.12,-0.16,-0.19,-0.22,-0.23,-0.23,-0.22,-0.2,-0.15,-0.13,-0.11,-0.11,-0.12,-0.12,-0.13,-0.13,-0.11,-0.07,0.01,0.12,0.25,0.38,0.52,0.67,0.82,0.95,1.0,1.0,1.0,1.0,1.0,0.96,0.79],"l":[0.05,0.15,0.32,0.54,0.76,0.9,0.97,0.91,0.77,0.57,0.37,0.21,0.11,0.07,0.06,0.07,0.17,0.32,0.5,0.62,0.68,0.67,0.58,0.44,0.32,0.26,0.26,0.33,0.42,0.52,0.59,0.65,0.69,0.7,0.66,0.6,0.49,0.36,0.26,0.21,0.2,0.22,0.31,0.45,0.58,0.68,0.76,0.78,0.75,0.71,0.68,0.67,0.67,0.67,0.66,0.65,0.64,0.62,0.6,0.57,0.54,0.51,0.46,0.4,0.33,0.19],"v":[0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"on":[0.01,0.649],"seg":[[0.01,0.03],[0.03,0.1],[0.1,0.17],[0.17,0.269],[0.269,0.359],[0.359,0.429],[0.429,0.549],[0.549,0.649]],"weak":[0,0,0,1,0,0,0,0],"shape":[[83,162],[55,160],[47,192],[50,192],[47,192],[62,175],[196,130],[46,240]]},"eus":{"dt":0.009977324263038548,"p":[0.05,0.05,0.05,0.05,0.04,0.02,0.01,0.02,0.04,0.06,0.08,0.1,0.11,0.13,0.13,0.13,0.11,0.09,0.07,0.04,0.0,-0.03,-0.06,-0.08,-0.11,-0.14,-0.17,-0.2,-0.23,-0.25,-0.28,-0.32,-0.35,-0.39,-0.42,-0.45,-0.48,-0.5,-0.51,-0.52,-0.52,-0.5,-0.49,-0.41,-0.34,-0.26],"l":[0.09,0.23,0.39,0.58,0.72,0.85,0.94,0.98,0.99,0.99,0.98,0.97,0.95,0.94,0.9,0.84,0.74,0.62,0.49,0.38,0.28,0.22,0.21,0.22,0.25,0.27,0.28,0.27,0.25,0.2,0.15,0.16,0.23,0.33,0.4,0.45,0.47,0.45,0.42,0.39,0.36,0.33,0.3,0.27,0.22,0.13],"v":[0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1],"on":[0.01,0.449],"seg":[[0.0,0.02],[0.02,0.12],[0.12,0.19],[0.19,0.319],[0.319,0.449]],"shape":[[120,295],[125,175],[25,207],[98,108],[242,83]]},"jje":{"dt":0.01,"p":[-0.038,-0.05,-0.063,-0.063,-0.063,-0.059,-0.052,-0.043,-0.031,-0.019,-0.009,-0.001,0.007,0.014,0.019,0.024,0.028,0.032,0.033,0.041,0.053,0.063,0.072,0.079,0.079,0.073,0.066,0.058,0.049,0.04,0.031,0.023,0.017,0.011,0.002,-0.017,-0.052,-0.078,-0.101,-0.116,-0.117,-0.1,-0.088,-0.076,-0.064,-0.052,-0.041,-0.029,-0.019,-0.01,-0.005,-0.003,-0.007,-0.018,-0.036,-0.063,-0.095,-0.132,-0.173,-0.213,-0.245,-0.268,-0.284,-0.29,-0.299,-0.212,-0.13,-0.054,0.021,0.057,-0.049,-0.05,-0.047,-0.046,-0.002,0.078,0.058,0.037,0.019],"l":[0.001,0.002,0.01,0.014,0.021,0.029,0.205,0.39,0.508,0.504,0.452,0.401,0.36,0.365,0.412,0.469,0.521,0.491,0.348,0.195,0.229,0.297,0.577,0.798,0.807,0.678,0.685,0.746,0.795,0.802,0.74,0.714,0.694,0.644,0.532,0.372,0.243,0.213,0.259,0.357,0.445,0.473,0.455,0.421,0.4,0.38,0.329,0.263,0.288,0.507,0.681,0.757,0.814,0.865,0.895,0.911,0.908,0.963,0.911,0.823,0.805,0.775,0.835,0.973,0.994,0.943,0.916,0.943,1.0,0.985,0.908,0.882,0.868,0.802,0.765,0.631,0.496,0.262,0.086],"v":[0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,0,1,1,1,1,1,1,0],"on":[0.04,0.77],"seg":[[0.04,0.21],[0.21,0.37],[0.37,0.58],[0.58,0.77]]},"col":{"dt":0.01,"p":[0.125,0.187,0.187,0.187,0.187,0.187,0.187,0.187,0.187,0.187,0.187,0.187,0.187,0.187,0.187,0.185,0.16,0.132,0.104,0.096,0.082,0.065,0.043,0.026,0.012,0.007,0.001,-0.004,-0.01,-0.018,-0.024,-0.032,-0.038,-0.046,-0.051,-0.057,-0.06,-0.065,-0.068,-0.071,-0.074,-0.076,-0.079,-0.076,-0.065,-0.051,-0.04,-0.038,-0.04,-0.046,-0.063,-0.088,-0.132,-0.182,-0.209,-0.201,-0.164,-0.127,-0.09,-0.053,-0.016,0.021,0.058,0.095,0.132,0.168,0.205,0.242,0.247,0.237,0.21,0.196,0.182,0.171,0.165,0.16,0.157,0.154,0.151,0.149,0.14,0.121,0.087,0.06,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.046,0.031],"l":[0.0,0.001,0.002,0.002,0.003,0.111,0.178,0.229,0.188,0.091,0.027,0.014,0.009,0.005,0.005,0.006,0.131,0.319,0.655,0.869,0.932,0.951,0.981,0.995,1.0,0.992,0.955,0.897,0.849,0.82,0.761,0.713,0.701,0.699,0.651,0.629,0.59,0.536,0.504,0.484,0.431,0.411,0.376,0.331,0.328,0.297,0.286,0.297,0.331,0.366,0.379,0.31,0.225,0.143,0.089,0.065,0.089,0.108,0.116,0.108,0.1,0.15,0.361,0.484,0.466,0.396,0.35,0.262,0.234,0.478,0.608,0.635,0.683,0.744,0.767,0.779,0.789,0.778,0.751,0.698,0.583,0.403,0.236,0.119,0.088,0.091,0.106,0.119,0.108,0.105,0.105,0.1,0.087,0.093,0.094,0.098,0.109,0.116,0.108,0.082,0.044,0.019,0.006,0.003,0.002,0.002,0.001,0.001,0.0],"v":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"on":[0.05,1.04],"seg":[[0.05,0.17],[0.17,0.36],[0.36,0.54],[0.54,0.68],[0.68,0.83],[0.83,0.99],[0.99,1.04]]},"lad":{"dt":0.01,"p":[-0.3,-0.4,-0.5,-0.5,-0.5,-0.503,-0.481,-0.436,-0.354,-0.263,-0.168,-0.095,-0.042,-0.023,-0.008,0.005,0.019,0.031,0.043,0.064,0.091,0.125,0.159,0.19,0.211,0.223,0.227,0.226,0.222,0.212,0.194,0.155,0.098,0.024,-0.056,-0.138,-0.213,-0.281,-0.343,-0.395,-0.438,-0.47,-0.486,-0.488,-0.489,-0.487,-0.483,-0.28,-0.078,-0.078,-0.079,-0.08,-0.285,-0.491,-0.496,-0.501,-0.506,-0.509,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.512,-0.409,-0.307],"l":[0.0,0.0,0.014,0.021,0.025,0.065,0.121,0.165,0.176,0.167,0.228,0.509,0.864,1.0,0.898,0.827,0.787,0.708,0.522,0.358,0.271,0.261,0.266,0.251,0.331,0.404,0.439,0.441,0.431,0.415,0.382,0.304,0.247,0.224,0.211,0.212,0.202,0.188,0.174,0.158,0.157,0.151,0.157,0.182,0.246,0.306,0.321,0.305,0.307,0.36,0.426,0.448,0.407,0.384,0.452,0.471,0.441,0.436,0.42,0.345,0.27,0.221,0.174,0.142,0.111,0.088,0.073,0.062,0.058,0.066,0.073,0.07,0.058,0.053,0.052,0.054,0.054,0.052,0.04,0.032,0.041,0.049,0.047,0.044,0.041,0.038,0.037,0.031,0.026,0.028,0.052,0.058,0.04,0.015,0.0,0.0,0.0,0.0,0.0],"v":[0,0,0,0,0,0,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"on":[0.06,0.92],"seg":[[0.06,0.11],[0.11,0.15],[0.15,0.21],[0.21,0.25],[0.25,0.33],[0.33,0.4],[0.4,0.45],[0.45,0.58],[0.58,0.62],[0.62,0.68],[0.68,0.92]]},"bfq":{"dt":0.01,"p":[-0.135,-0.181,-0.226,-0.226,-0.226,-0.226,-0.226,-0.226,-0.232,-0.239,-0.244,-0.241,-0.227,-0.205,-0.179,-0.154,-0.136,-0.125,-0.116,-0.107,-0.099,-0.093,-0.087,-0.076,-0.06,-0.04,-0.016,0.01,0.036,0.063,0.088,0.107,0.167,0.223,0.276,0.327,0.382,0.394,0.4,0.411,0.421,0.433,0.423,0.418,0.391,0.365,0.326,0.332,0.339,0.368,0.389,0.413,0.4,0.379,0.341,0.303,0.266,0.228,0.19,0.152,0.114,0.076,0.038,0.0,-0.038,-0.076,-0.113,-0.155,-0.19,-0.221,-0.254,-0.286,-0.31,-0.335,-0.361,-0.379,-0.393,-0.406,-0.414,-0.416,-0.416,-0.42,-0.431,-0.444,-0.459,-0.474,-0.481,-0.481,-0.481,-0.481,-0.385,-0.289],"l":[0.02,0.041,0.044,0.043,0.045,0.043,0.046,0.049,0.08,0.113,0.137,0.13,0.133,0.141,0.167,0.181,0.203,0.23,0.311,0.347,0.379,0.407,0.366,0.257,0.28,0.455,0.613,0.811,1.0,0.962,0.699,0.584,0.56,0.392,0.379,0.401,0.677,0.686,0.524,0.265,0.243,0.28,0.293,0.214,0.187,0.177,0.189,0.181,0.163,0.163,0.147,0.165,0.159,0.151,0.126,0.122,0.131,0.104,0.074,0.058,0.05,0.045,0.046,0.064,0.065,0.05,0.073,0.103,0.113,0.17,0.235,0.235,0.236,0.252,0.283,0.3,0.294,0.277,0.274,0.241,0.22,0.187,0.17,0.156,0.136,0.162,0.185,0.214,0.174,0.109,0.049,0.017],"v":[0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,0,0,0,0,0,0,0],"on":[0.06,0.88],"seg":[[0.06,0.12],[0.12,0.24],[0.24,0.3],[0.3,0.42],[0.42,0.64],[0.64,0.7],[0.7,0.8],[0.8,0.88]]},"tzm":{"dt":0.01,"p":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"l":[0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7],"v":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"on":[0.1,1.3],"seg":null,"flat":true},"cji":{"dt":0.01,"p":[-0.018,-0.024,-0.03,-0.03,-0.03,-0.017,-0.005,0.005,0.017,0.026,0.016,0.008,0.002,-0.003,-0.003,0.006,0.014,0.023,0.032,0.04,0.049,0.057,0.066,0.075,0.083,0.092,0.1,0.109,0.118,0.126,0.135,0.132,0.124,0.11,0.091,0.066,0.047,0.03,0.017,0.014,0.015,0.017,0.02,0.02,0.013,0.004,-0.004,-0.011,-0.018,-0.024,-0.029,-0.032,-0.036,-0.038,-0.038,-0.038,-0.04,-0.042,-0.047,-0.054,-0.061,-0.067,-0.073,-0.078,-0.086,-0.096,-0.106,-0.115,-0.123,-0.127,-0.124,-0.115,-0.102,-0.086,-0.068,-0.053,-0.042,-0.033,-0.021,0.01,0.045,0.081,0.117,0.148,0.159,0.171,0.19,0.209,0.228,0.239,0.244,0.24,0.234,0.228,0.228,0.228,0.228,0.228,0.228,0.183,0.137],"l":[0.0,0.0,0.0,0.062,0.082,0.086,0.252,0.65,0.93,1.0,0.803,0.521,0.238,0.194,0.181,0.152,0.129,0.118,0.115,0.108,0.106,0.108,0.109,0.112,0.117,0.112,0.129,0.145,0.164,0.175,0.179,0.152,0.407,0.658,0.838,0.883,0.852,0.729,0.572,0.469,0.477,0.538,0.579,0.595,0.634,0.617,0.58,0.544,0.547,0.531,0.518,0.494,0.471,0.384,0.305,0.268,0.286,0.297,0.294,0.31,0.428,0.497,0.548,0.577,0.577,0.583,0.6,0.61,0.639,0.632,0.561,0.568,0.602,0.628,0.641,0.608,0.542,0.531,0.51,0.491,0.488,0.422,0.498,0.64,0.728,0.717,0.669,0.584,0.493,0.42,0.36,0.255,0.151,0.087,0.043,0.014,0.004,0.002,0.004,0.006,0.006],"v":[0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0],"on":[0.03,0.95],"seg":[[0.03,0.12],[0.12,0.22],[0.22,0.32],[0.32,0.52],[0.52,0.6],[0.6,0.73],[0.73,0.8],[0.8,0.95]]}};
+const hiEl=$('hi'), hiAudio=new Audio(); let going=false;
+const ss=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+let AC=null, master=null, nbuf=null;
+function ac(){ if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)(); master=AC.createGain(); master.gain.value=.5; master.connect(AC.destination);} if(AC.state==='suspended')AC.resume(); return AC; }
+function noise(){ if(nbuf)return nbuf; const a=ac(), n=a.sampleRate*.2; nbuf=a.createBuffer(1,n,a.sampleRate); const d=nbuf.getChannelData(0); for(let i=0;i<n;i++)d[i]=Math.random()*2-1; return nbuf; }
+function sfxClick(){ try{ const a=ac(), t=a.currentTime;
+  const nz=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain(); nz.buffer=noise(); f.type='highpass'; f.frequency.value=1800;
+  g.gain.setValueAtTime(.32,t); g.gain.exponentialRampToValueAtTime(.001,t+.012); nz.connect(f).connect(g).connect(master); nz.start(t); nz.stop(t+.02);
+  const o=a.createOscillator(), og=a.createGain(); o.type='square'; o.frequency.value=1250;
+  og.gain.setValueAtTime(.07,t); og.gain.exponentialRampToValueAtTime(.001,t+.025); o.connect(og).connect(master); o.start(t); o.stop(t+.03); }catch(_){} }
+// 인사말 화면: '안녕하세요'(초록) → 그 언어의 인사말이 겹쳐 뜨고 안녕하세요는 사라짐
+// → 녹음대로: 음이 높으면 글자가 커지고(양옆은 잘림), 소리를 길게 끌면 글자가 가로로 넓어지고, 초록 선이 음높이를 그린다
+const HI_GREEN='#3e8b94';
+const HI_ACC={'á':['a','ac'],'à':['a','gr'],'å':['a','ring'],'ò':['o','gr'],'ó':['o','ac'],'í':['i','ac'],'é':['e','ac'],'ú':['u','ac'],'t̓':['t','ej'],'x̌':['x','car'],'š':['s','car']};
+function runGreeting({el,audio,P,text,onDone}){
+  const ko=el.querySelector('.ko'), w=el.querySelector('.w'), cv=el.querySelector('canvas.ln');
+  const chars=text.normalize('NFC').match(/\P{M}\p{M}*/gu)||[];   /* 결합 부호(t̓, x̌)는 앞 글자와 한 칸 */
+  w.style.fontSize='';
+  /* Black Han Sans에 없는 글자가 섞이면 인사말 전체를 Pretendard Black으로 (굵기 한 가지) */
+  w.classList.toggle('pf',chars.some(c=>c!==' '&&!/^[A-Za-z0-9'’\-.가-힣ㄱ-ㅣ]$/.test(c)&&!HI_ACC[c.toLowerCase()]));
+  w.innerHTML=chars.map(c=>{ if(c===' ')return '<span class="sp">&nbsp;</span>';
+    const a=HI_ACC[c.toLowerCase()]; return `<span class="lt"><i>${a?a[0]:c}</i>${a?`<b class="acc ${a[1]}"></b>`:''}</span>`; }).join('');
+  el.classList.remove('out','phase2'); el.classList.add('on');
+  ko.classList.remove('gone'); w.classList.remove('show');
+  const lts=[...w.querySelectorAll('.lt')], gl=lts.map(s=>s.querySelector('i')), acc=lts.map(s=>s.querySelector('.acc'));
+  const N=lts.length;
+  // 글자마다 녹음에서 소리 나는 구간 (없으면 고르게 나눔)
+  const SEG=(P.seg&&P.seg.length===N)?P.seg:gl.map((_,i)=>{const [a,b]=P.on, s=(b-a)/N; return [a+i*s,a+(i+1)*s];});
+  const on0=SEG[0][0], on1=SEG[N-1][1];
+  const at=(arr,t)=>{const f=Math.max(0,Math.min(arr.length-1,t/P.dt)), i=Math.floor(f), r=f-i; return arr[i]*(1-r)+arr[Math.min(arr.length-1,i+1)]*r;};
+  const pl=SEG.map(([a,b])=>at(P.p,(a+b)/2));
+  const lo=Math.min(...pl), hi=Math.max(...pl), rng=Math.max(.25,hi-lo);
+  const STRETCH=1.0, stretchOf=p=>1+STRETCH*Math.max(0,Math.min(1.2,(p-lo)/rng));   // 가장 낮은 음 = 원래 크기, 가장 높은 음 = 2배
+  const sfin=pl.map(stretchOf);
+  // 소리를 끈 길이 → 가로 폭 (보통 길이 0.11초 = 1배, 길게 끌수록 최대 2.2배)
+  // 약하게 들리는 글자(소리가 거의 안 나는 글자): 가로로 줄고 오른쪽이 잘린다
+  const lmean=SEG.map(([a,b])=>{let s=0,n=0; for(let t=a;t<b;t+=P.dt){s+=at(P.l,t);n++;} return n?s/n:1;});
+  const weak=SEG.map((_,i)=>Math.max(P.weak?P.weak[i]||0:0, i>0?Math.max(0,Math.min(1,(.14-lmean[i])/.08)):0));
+  const REF=.11, wfin=SEG.map(([a,b])=>Math.max(1,Math.min(2.2,(b-a)/REF)));
+  const pv=SEG.map(([a,b])=>{let s=0,n=0; for(let t=a;t<=b;t+=P.dt){s+=at(P.p,t);n++;} return n?s/n:at(P.p,a);});
+  const pvl=Math.min(...pv), pvh=Math.max(...pv), srt=[...pv].sort((x,y)=>x-y);
+  // 음 높이 순위와 실제 차이를 반씩 섞어서 글자마다 높이가 고르게 갈리게
+  const q=pv.map(v=>.5*(v-pvl)/Math.max(.05,pvh-pvl)+.5*srt.indexOf(v)/Math.max(1,N-1));
+  const lmx=SEG.map(([a,b])=>{let m=0; for(let t=a;t<=b;t+=P.dt)m=Math.max(m,at(P.l,t)); return m;}), lq=lmx.map(v=>v/Math.max(.01,...lmx));
+  // 블록처럼: 높은 음은 높이 솟고, 낮은 음은 납작하게 옆으로 퍼진다. 세게·길게 낼수록 더 넓다
+  let HY=q.map((x,i)=>.62+2.1*Math.pow(x,1.2)+.25*lq[i]);
+  let HX=q.map((x,i)=>Math.max(.6,Math.min(2.6,(.75+1.3*Math.pow(1-x,1.4))*(.65+.6*lq[i])*(1+(wfin[i]-1)*.9))));
+  const ss=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+  const d=devicePixelRatio||1; let w0=[], bear=[], base=0, gh=0, sr=null;
+  function measure(){
+    // 긴 인사말은 화면 폭의 70% 안에 들어오게 글자 크기를 줄인다 (가로로 넓어지는 만큼은 넘쳐도 됨)
+    lts.forEach(l=>{l.style.width='';}); gl.forEach(e=>e.style.transform='');
+    // 글자별 최종 모양이 정해져 있으면(예시 이미지에서 잰 가로·세로) 그 비율 그대로
+    if(P.shape&&P.shape.length===N){ const cs=document.createElement('canvas').getContext('2d'); cs.font=getComputedStyle(gl[0]).font;
+      const mm=gl.map(e=>cs.measureText(e.textContent)), sxr=mm.map((m,i)=>P.shape[i][0]/Math.max(1,m.actualBoundingBoxRight+m.actualBoundingBoxLeft)), syr=mm.map((m,i)=>P.shape[i][1]/Math.max(1,m.actualBoundingBoxAscent));
+      const kk=Math.max(...syr)/2.6; /* 가장 높은 글자 = 원래 높이의 2.6배 */ HX=sxr.map(v=>v/kk); HY=syr.map(v=>v/kk); }
+    if(P.flat){ HX=HX.map(()=>1); HY=HY.map(()=>1); }   // 녹음이 없는 인사말: 글자 모양은 그대로
+    const vw=innerWidth, first=lts[0].getBoundingClientRect(), last=lts[N-1].getBoundingClientRect(), tw=last.right-first.left;
+    { const cx0=document.createElement('canvas').getContext('2d'); cx0.font=getComputedStyle(gl[0]).font;
+      let fin=0; lts.forEach((l,i)=>{const m=cx0.measureText(gl[i].textContent); fin+=(m.actualBoundingBoxRight+m.actualBoundingBoxLeft)*HX[i];});
+      fin+=w.querySelectorAll('.sp').length*parseFloat(getComputedStyle(w).fontSize)*.2;
+      const lim=Math.min(vw*.84, Math.max(tw, vw*.6)); if(fin>lim){ const fs=parseFloat(getComputedStyle(w).fontSize)*lim/fin; w.style.fontSize=Math.max(innerHeight*.06,fs)+'px'; } }
+    sr=el.getBoundingClientRect(); cv.width=sr.width*d; cv.height=sr.height*d;
+    w0=lts.map(l=>l.getBoundingClientRect().width);
+    const cx=document.createElement('canvas').getContext('2d'); cx.font=getComputedStyle(gl[0]).font;
+    bear=gl.map(e=>{const m=cx.measureText(e.textContent), a=m.width||1; return [Math.max(0,-m.actualBoundingBoxLeft)/a, Math.max(0,a-m.actualBoundingBoxRight)/a];});
+    const mk=document.createElement('span'); mk.style.cssText='display:inline-block;width:0;height:0;vertical-align:baseline';
+    gl[0].appendChild(mk); const l0=lts[0].getBoundingClientRect(), g0=gl[0].getBoundingClientRect(), bl=mk.getBoundingClientRect().top-g0.top; mk.remove();
+    gl.forEach(e=>e.style.transformOrigin=`50% ${bl}px`); base=g0.top+bl-sr.top; gh=bl*.72;
+  }
+  // 선: 시간 t의 x는 그 순간 발음 중인 글자 안의 위치. 첫 글자 왼쪽 끝에서 시작해 마지막 글자 오른쪽 끝에서 끝난다
+  const seed=[...Array(400)].map(()=>Math.random()-.5);
+  function xAt(t,R){
+    if(t<=SEG[0][0])return R[0].left;
+    for(let i=0;i<N;i++){const [a,b]=SEG[i];
+      if(t<=b){ if(t>=a)return R[i].left+(t-a)/(b-a)*R[i].width;
+        const pa=SEG[i-1][1], pr=R[i-1].right; return pr+(t-pa)/Math.max(.001,a-pa)*(R[i].left-pr); }}
+    return R[N-1].right;
+  }
+  function drawLine(t){
+    const g=cv.getContext('2d'); g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,cv.width,cv.height); if(!sr)return;
+    const tEnd=Math.min(t,on1); if(tEnd<=on0)return;
+    const R=lts.map((l,i)=>{const r=l.getBoundingClientRect(), [bl,br]=bear[i]||[0,0], L=r.left+bl*r.width-sr.left, Rr=r.right-br*r.width-sr.left; return {left:L,right:Rr,width:Rr-L};});
+    const steps=Math.max(2,Math.round((tEnd-on0)/(on1-on0)*170));
+    g.strokeStyle=HI_GREEN; g.lineWidth=20; g.lineCap='butt'; g.lineJoin='round'; let px=null,py=null;
+    g.save(); g.beginPath(); g.rect(R[0].left,0,R[N-1].right-R[0].left,sr.height); g.clip();   // 양끝을 첫·마지막 글자 가장자리에서 수직으로 자름
+    for(let s=0;s<=steps;s++){
+      const tt=on0+(tEnd-on0)*s/steps, u=(tt-on0)/(on1-on0);
+      const x=xAt(tt,R), y=base-gh*(.42+1.5*(stretchOf(at(P.p,tt))-1));
+      const jx=x, jy=y;   // 흔들림 없이 깔끔한 선
+      if(px===null){ g.beginPath(); g.moveTo(jx-30,jy); g.lineTo(jx,jy); } else g.lineTo(jx,jy);
+      px=jx; py=jy;
+    }
+    if(tEnd>=on1)g.lineTo(px+30,py);   // 끝을 살짝 늘려 잘린 면이 글자 가장자리와 딱 맞게
+    g.stroke(); g.restore();
+  }
+  // '안녕하세요'의 바닥선을 인사말 글자의 바닥선에 맞춘다
+  function alignKo(){ ko.style.top='0px';
+    const mk=document.createElement('span'); mk.style.cssText='display:inline-block;width:0;height:0;vertical-align:baseline';
+    ko.appendChild(mk); const kb=mk.getBoundingClientRect().top-ko.getBoundingClientRect().top; mk.remove();
+    ko.style.top=(base-kb)+'px'; }
+  measure(); alignKo();
+  let raf=0, gone=false, useClock=false, clock0=0;
+  // 글자마다 스프링: 말하는 순간 그 글자(와 이웃)가 음 높이·세기대로 늘었다 줄었다 하고, 지나가면 원래 모양으로 돌아온다
+  const pm=[...P.p].sort((x,y)=>x-y)[P.p.length>>1];
+  const SP=gl.map(()=>({sx:1,sy:1,vx:0,vy:0})), MX=gl.map(()=>({w:0,ty:1,tx:1})); let lastT=performance.now(), endAt=0;
+  function frame(){
+    const now0=performance.now(); if(!useClock&&audio.ended&&!endAt)endAt=now0;
+    const t=useClock?(now0-clock0)/1000:endAt?on1+.06+(now0-endAt)/1000:audio.currentTime;
+    const now=performance.now(), dt=Math.min(.05,(now-lastT)/1000); lastT=now;
+    const speaking=t>=on0-.02&&t<=on1+.05, pn=Math.max(-1,Math.min(1,(at(P.p,t)-pm)/rng*1.6)), ld=at(P.l,t);
+    gl.forEach((e,i)=>{ const [a,b]=SEG[i], c=(a+b)/2, half=Math.max(.06,(b-a)/2);
+      const dist=t<a?(a-t):t>b?(t-b):0, wgt=speaking?Math.exp(-Math.pow(dist/(half*1.6+.05),2)):0;
+      // 그 글자의 음 높이로 최종 모양이 정해진다: 높은 음은 아주 길쭉하게, 낮은 음은 납작하고 넓게
+      // 발음 직전부터 그 모양으로 튀어 오르고, 발음되는 동안은 실시간 음 높이로 조금 더 흔들린 뒤 그대로 남는다
+      const k=t>=a?1:wgt, live=(t>=a&&t<=b+.05&&speaking)?pn*.22:0;
+      let ty=Math.max(.7,1+(HY[i]-1)*k+live), tx=1+(HX[i]-1)*k;
+      if(weak[i]>0&&!P.shape){ tx*=1-.5*weak[i]*k; ty=1+(ty-1)*(1-.6*weak[i])-.3*weak[i]*k; }
+      const s=SP[i], K=170, C=13;
+      s.vy+=(K*(ty-s.sy)-C*s.vy)*dt; s.sy+=s.vy*dt; s.vx+=(K*(tx-s.sx)-C*s.vx)*dt; s.sx+=s.vx*dt;
+      const cut=(P.weak&&!P.shape?P.weak[i]||0:0)*.32*Math.max(0,Math.min(1,(t-a)/Math.max(.04,b-a))), W=w0[i]*Math.max(.2,s.sx);
+      // 거의 안 들리는 글자: 자르지 않고 그 글자 양옆 자간만 좁힌다
+      e.style.transform=`scale(${s.sx.toFixed(3)},${s.sy.toFixed(3)})`;
+      const [bl_,br_]=bear[i]||[0,0]; lts[i].style.width=(W*(1-bl_-br_)*(1-cut)).toFixed(1)+'px';
+      if(acc[i]) acc[i].style.transform=`translate(-50%,${(-(s.sy-1)*gh).toFixed(1)}px)`; });
+    if(!P.flat)drawLine(t);
+    if(!gone)raf=requestAnimationFrame(frame);
+  }
+  const finish=()=>{ if(gone)return; gone=true; cancelAnimationFrame(raf); el.classList.add('out'); setTimeout(onDone,700); };
+  setTimeout(()=>{ measure(); alignKo(); w.classList.add('show'); el.classList.add('phase2');
+    setTimeout(()=>ko.classList.add('gone'),350);   // 잠깐 겹쳐 보인 뒤 사라짐
+    const toClock=()=>{ if(useClock||gone)return; useClock=true;clock0=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);setTimeout(finish,(on1+1.6)*1000); };
+    if(P.flat||!audio.getAttribute('src')){ toClock(); }   /* 소리 없는 인사말은 바로 시계로 */
+    else{ let started=false;
+      audio.play().then(()=>{started=true; if(!useClock)raf=requestAnimationFrame(frame);}).catch(toClock);
+      setTimeout(()=>{ if(!started)toClock(); },1500); }   /* 재생이 시작도 실패도 안 하면 시계로 */
+  },420);
+  audio.onended=()=>setTimeout(finish,1700);
+  setTimeout(finish,8000);
+  el.onclick=finish;
+}
+function goLang(k){
+  if(k===CUR||going)return; going=true; sfxClick(); const o=OTHERS.find(x=>x.k===k); audio.pause();
+  if(!PROS[k]){ setTimeout(()=>location.href=o.href+'?from='+CUR+'&r=1',260); return; }   // 인사말 녹음이 없는 언어는 바로 넘어감
+  if(PROS[k].flat)hiAudio.removeAttribute('src'); else hiAudio.src='hi_'+k+'.mp3';
+  runGreeting({el:hiEl,audio:hiAudio,P:PROS[k],text:HI[k],onDone:()=>location.href=o.href+'?from='+CUR+'&r=1'});
+}
+addEventListener('pageshow',e=>{if(e.persisted){going=false;hiEl.classList.remove('on','out');}});
+pls.addEventListener('click',e=>{const g=e.target.closest('.go');if(g)goLang(g.dataset.k);});
+box.addEventListener('wheel',e=>{e.preventDefault();cancelAnimationFrame(anim);const r=box.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0018)),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+let drag=null;
+box.addEventListener('pointerdown',e=>{if(e.target.closest('.zoom,.go,.home'))return;cancelAnimationFrame(anim);drag={x:e.clientX,y:e.clientY,cx:CX,cy:CY};box.setPointerCapture(e.pointerId);box.classList.add('drag');});
+box.addEventListener('pointermove',e=>{if(!drag)return;CX=drag.cx-(e.clientX-drag.x)/S;CY=drag.cy-(e.clientY-drag.y)/S;clampC(mc.clientWidth,mc.clientHeight);drawMap();});
+box.addEventListener('pointerup',()=>{drag=null;box.classList.remove('drag');});
+box.addEventListener('dblclick',e=>{if(e.target.closest('.zoom,.go,.home'))return;const r=box.getBoundingClientRect();zoomAt(2,e.clientX-r.left,e.clientY-r.top);});
+$('zin').addEventListener('click',()=>zoomAt(1.6,mc.clientWidth/2,mc.clientHeight/2));
+$('zout').addEventListener('click',()=>zoomAt(1/1.6,mc.clientWidth/2,mc.clientHeight/2));
+$('zre').addEventListener('click',()=>flyTo(S0,(B[0]+B[2])/2,(B[1]+B[3])/2));
+$('zw').addEventListener('click',()=>flyTo(SMIN(),.5,(B[1]+B[3])/2));
+addEventListener('resize',()=>{const was=S/S0;bounds(mc.clientWidth,mc.clientHeight);S=S0*was;clampC(mc.clientWidth,mc.clientHeight);drawMap();fit();});
+drawMap();
+if(/[?&]from=/.test(location.search)){bounds(mc.clientWidth,mc.clientHeight);init=true;S=SMIN()*4;clampC(mc.clientWidth,mc.clientHeight);drawMap();
+  setTimeout(()=>flyTo(S0,(B[0]+B[2])/2,(B[1]+B[3])/2,1100),250);}
+
+/* ── 글자표 ── */
+const ORDER=[...LETTERS.filter(x=>x.type==='v'),...LETTERS.filter(x=>x.type==='c')];
+const DECAY=90000, MIN=.16, last={}, t0=performance.now();
+ORDER.forEach((x,i)=>{last[x.id]=t0-15000-i*2600;});
+// 옛한글(ㆍ·ᆢ) 음절은 글꼴에 없어서 미리 만든 모양으로 그린다
+const OG={};
+const ogSvg=c=>{const o=OG[c]; return `<svg class="og" viewBox="0 -790 ${o.adv} 1000" style="width:${(o.adv/1000).toFixed(3)}em"><path d="${o.d}"/></svg>`;};
+const ogText=cl=>cl.map(c=>OG[c]?ogSvg(c):c).join('');
+const tile=x=>`<button class="tile ${x.src?'':'none'}" data-id="${x.id}"><span class="L">${OG[x.L]?ogSvg(x.L):x.L}</span><span class="s">${x.src?(x.cl?ogText(x.cl):x.word):'녹음 없음'}</span></button>`;
+$('vowels').innerHTML=ORDER.filter(x=>x.type==='v').map(tile).join('');
+$('cons').innerHTML=ORDER.filter(x=>x.type==='c').map(tile).join('');
+const board=$('board'), NV=ORDER.filter(x=>x.type==='v').length, NC=ORDER.length-NV;
+function fit(){
+  if(innerWidth<=860){board.style.setProperty('--cols',5);board.style.setProperty('--t',Math.floor((board.clientWidth-32)/5/1.08)+'px');return;}
+  const W=board.clientWidth, H=board.clientHeight, gap=8, gg=16, lab=32;
+  let best={t:0,c:6};
+  for(let c=5;c<=13;c++){
+    const rows=Math.ceil(NV/c)+Math.ceil(NC/c);
+    const byW=(W-gap*(c-1))/c/1.08, byH=(H-2*lab-gg-gap*(rows-2))/rows;
+    const t=Math.min(byW,byH,118); if(t>best.t+.5)best={t,c};
+  }
+  board.style.setProperty('--cols',best.c); board.style.setProperty('--t',Math.floor(best.t)+'px');
+  board.classList.toggle('sm',best.t<62);
+}
+fit(); if(document.fonts)document.fonts.ready.then(fit);
+document.querySelectorAll('.tile').forEach(el=>el.addEventListener('click',()=>open(ORDER.findIndex(x=>x.id===el.dataset.id))));
+function fade(){
+  const t=performance.now();
+  document.querySelectorAll('.tile').forEach(el=>{
+    const x=ORDER.find(v=>v.id===el.dataset.id); if(!x.src)return;
+    const lv=Math.max(MIN,1-(t-last[x.id])/DECAY);
+    el.querySelector('.L').style.opacity=lv; el.querySelector('.s').style.opacity=Math.max(.35,lv);
+    
+  });
+}
+setInterval(fade,500); fade();
+
+/* ── 단어 크게 보기: 화면 가득 단어, 해당 글자는 초록. 녹음 소리 크기에 맞춰 그 글자만 살아 움직인다 ── */
+const wv=$('wv'), ww=$('ww'), wm=$('wm'), audio=new Audio();
+const WP={"tzm-000-019.mp3":{"dt":0.00998,"p":[-0.03,-0.04,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.04,-0.03,-0.02,-0.01,0.0,0.02,0.03,0.05,0.07,0.08,0.1,0.11,0.11,0.07,0.02,0.01,-0.01,-0.02,0.0,0.03,0.02,0.02,0.01,0.01,0.0,-0.0,-0.0,-0.0,-0.0,0.0,-0.0,-0.01,-0.01,-0.02,-0.02,-0.03,-0.04,-0.05,-0.06,-0.08,-0.09,-0.11,-0.15,-0.18,-0.2,-0.22,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.19,-0.14],"l":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.0,0.01,0.0,0.02,0.05,0.12,0.19,0.25,0.34,0.46,0.54,0.62,0.72,0.8,0.86,0.96,1.0,0.98,0.96,0.92,0.87,0.82,0.73,0.64,0.54,0.33,0.33,0.45,0.51,0.56,0.62,0.67,0.71,0.76,0.8,0.82,0.82,0.81,0.81,0.82,0.83,0.84,0.85,0.85,0.85,0.84,0.83,0.8,0.74,0.69,0.61,0.54,0.48,0.42,0.32,0.21,0.09,0.08,0.07,0.07,0.05,0.03,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"on":[0.14,0.639],"seg":[[0.14,0.293],[0.293,0.389],[0.389,0.543],[0.543,0.639]]},"tzm-000-003.mp3":{"dt":0.00998,"p":[-0.21,-0.29,-0.36,-0.36,-0.36,-0.36,-0.36,-0.36,-0.36,-0.36,-0.36,-0.36,-0.36,-0.36,-0.36,-0.36,-0.36,-0.36,-0.35,-0.34,-0.34,-0.33,-0.31,-0.3,-0.29,-0.27,-0.25,-0.23,-0.2,-0.17,-0.14,-0.1,-0.06,-0.02,0.04,0.11,0.18,0.24,0.3,0.33,0.35,0.35,0.36,0.36,0.36,0.34,0.29,0.24,0.19,0.15,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.11,0.09,0.07],"l":[0.0,0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.02,0.04,0.05,0.07,0.09,0.11,0.13,0.16,0.21,0.26,0.32,0.36,0.4,0.44,0.47,0.51,0.54,0.58,0.61,0.64,0.65,0.68,0.71,0.72,0.75,0.84,0.89,0.96,1.0,0.99,0.96,0.93,0.88,0.84,0.78,0.62,0.48,0.32,0.09,0.04,0.02,0.02,0.02,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.0],"on":[0.17,0.489],"seg":[[0.17,0.239],[0.239,0.308],[0.308,0.419],[0.419,0.489]]},"tzm-000-011.mp3":{"dt":0.00998,"p":[-0.16,-0.21,-0.27,-0.27,-0.27,-0.27,-0.27,-0.27,-0.27,-0.27,-0.27,-0.27,-0.27,-0.27,-0.27,-0.27,-0.27,-0.28,-0.28,-0.29,-0.3,-0.3,-0.31,-0.32,-0.33,-0.34,-0.33,-0.31,-0.28,-0.23,-0.19,-0.14,-0.1,-0.06,-0.01,0.03,0.08,0.12,0.17,0.21,0.24,0.26,0.26,0.22,0.16,0.1,0.05,0.0,0.0,0.0,0.0,0.0,0.01,0.01,0.01,0.02,0.02,0.02,0.02,0.01,-0.0,-0.02,-0.04,-0.07,-0.11,-0.15,-0.19,-0.23,-0.26,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.28,-0.23,-0.17],"l":[0.0,0.0,0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.05,0.1,0.16,0.21,0.27,0.31,0.32,0.33,0.33,0.33,0.32,0.29,0.26,0.22,0.17,0.09,0.04,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.12,0.16,0.3,0.44,0.57,0.68,0.74,0.79,0.85,0.9,0.93,0.98,0.99,0.97,0.98,0.98,0.99,0.99,1.0,0.97,0.94,0.9,0.82,0.75,0.7,0.58,0.5,0.44,0.35,0.25,0.21,0.17,0.14,0.11,0.07,0.06,0.04,0.04,0.03,0.03,0.03,0.03,0.02,0.02,0.02,0.02,0.02,0.02,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.0,0.0,0.0,0.0],"on":[0.15,0.708],"seg":[[0.15,0.294],[0.294,0.384],[0.384,0.474],[0.474,0.618],[0.618,0.708]]},"tzm-000-029.mp3":{"dt":0.00998,"p":[-0.07,-0.09,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.13,-0.13,-0.13,-0.12,-0.11,-0.1,-0.08,-0.07,-0.05,-0.03,-0.02,0.0,0.01,0.03,0.04,0.04,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.04,0.02,0.0,-0.01,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.02],"l":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.01,0.02,0.07,0.15,0.22,0.29,0.39,0.46,0.52,0.6,0.66,0.71,0.77,0.81,0.85,0.87,0.88,0.91,0.93,0.95,0.98,0.99,1.0,0.98,0.93,0.88,0.82,0.75,0.68,0.57,0.44,0.31,0.12,0.09,0.07,0.07,0.05,0.03,0.02,0.02,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"on":[0.16,0.449],"seg":[[0.16,0.338],[0.338,0.449]]},"tzm-000-001.mp3":{"dt":0.00998,"p":[0.03,0.04,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.04,0.03,0.02,0.0,-0.01,-0.01,-0.02,-0.02,-0.02,-0.02,-0.02,-0.0,0.01,0.02,0.03,0.03,0.03,0.03,0.04,0.04,0.04,0.04,0.03,0.01,-0.0,-0.02,-0.03,-0.04,-0.04,-0.04,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.05,-0.04,-0.03],"l":[0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.04,0.1,0.22,0.35,0.47,0.58,0.66,0.73,0.8,0.88,0.94,0.97,0.98,0.99,1.0,0.97,0.94,0.91,0.9,0.86,0.8,0.75,0.71,0.67,0.62,0.56,0.51,0.47,0.43,0.37,0.32,0.29,0.25,0.21,0.17,0.14,0.11,0.09,0.05,0.03,0.02,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01],"on":[0.13,0.469],"seg":[[0.13,0.469]]},"tzm-000-014.mp3":{"dt":0.00998,"p":[-0.01,-0.01,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.01,-0.01,-0.0,0.0,0.01,0.01,0.0,0.0,0.0,-0.0,-0.02,-0.04,-0.08,-0.12,-0.16,-0.19,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.2,-0.16,-0.12],"l":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.03,0.03,0.04,0.05,0.07,0.08,0.09,0.1,0.11,0.12,0.12,0.13,0.13,0.13,0.13,0.13,0.13,0.13,0.13,0.12,0.11,0.11,0.1,0.09,0.09,0.19,0.31,0.47,0.61,0.72,0.85,0.92,0.99,1.0,1.0,0.97,0.92,0.84,0.74,0.62,0.45,0.32,0.17,0.16,0.15,0.14,0.09,0.03,0.02,0.02,0.01,0.01,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"on":[0.239,0.599],"seg":[[0.239,0.318],[0.318,0.396],[0.396,0.521],[0.521,0.599]]},"tzm-000-026.mp3":{"dt":0.00998,"p":[-0.09,-0.11,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.14,-0.13,-0.11,-0.08,-0.05,-0.02,-0.0,0.01,0.01,0.01,0.02,0.02,0.02,0.02,-0.03,-0.1,-0.19,-0.28,-0.35,-0.39,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.41,-0.33,-0.25],"l":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.02,0.04,0.06,0.07,0.09,0.1,0.11,0.15,0.28,0.42,0.59,0.72,0.85,0.93,0.98,1.0,1.0,0.98,0.94,0.87,0.75,0.62,0.46,0.32,0.24,0.21,0.19,0.17,0.16,0.14,0.13,0.12,0.11,0.09,0.08,0.06,0.05,0.04,0.03,0.02,0.02,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.0,0.01,0.0,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"on":[0.21,0.449],"seg":[[0.21,0.262],[0.262,0.345],[0.345,0.397],[0.397,0.449]]},"tzm-000-038.mp3":{"dt":0.00998,"p":[-0.26,-0.35,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.44,-0.4,-0.34,-0.28,-0.21,-0.15,-0.12,-0.11,-0.1,-0.09,-0.08,-0.07,-0.05,-0.04,-0.02,-0.0,0.01,0.03,0.05,0.06,0.07,0.08,0.09,0.1,0.1,0.11,0.11,0.11,0.1,0.07,0.03,-0.0,-0.03,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.05,-0.03],"l":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.04,0.06,0.08,0.11,0.12,0.14,0.15,0.15,0.16,0.16,0.16,0.17,0.26,0.4,0.49,0.57,0.67,0.74,0.81,0.9,0.94,0.98,1.0,0.99,0.99,0.99,0.98,0.98,0.98,0.97,0.97,0.95,0.92,0.89,0.83,0.78,0.7,0.62,0.52,0.42,0.32,0.21,0.14,0.1,0.08,0.06,0.05,0.04,0.03,0.02,0.01,0.01,0.01,0.0,0.0,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"on":[0.17,0.559],"seg":[[0.17,0.278],[0.278,0.451],[0.451,0.559]]},"tzm-000-015.mp3":{"dt":0.00998,"p":[-0.14,-0.19,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.23,-0.22,-0.22,-0.22,-0.21,-0.22,-0.22,-0.21,-0.21,-0.21,-0.2,-0.19,-0.18,-0.17,-0.16,-0.14,-0.13,-0.11,-0.1,-0.08,-0.06,-0.03,-0.01,0.02,0.06,0.1,0.13,0.16,0.18,0.19,0.19,0.19,0.2,0.2,0.21,0.21,0.22,0.22,0.23,0.24,0.24,0.25,0.26,0.26,0.26,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.27,0.21,0.16],"l":[0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.0,0.01,0.01,0.04,0.07,0.1,0.14,0.17,0.21,0.24,0.28,0.31,0.34,0.37,0.39,0.41,0.42,0.45,0.46,0.47,0.48,0.48,0.49,0.51,0.51,0.52,0.53,0.55,0.56,0.58,0.59,0.62,0.67,0.73,0.81,0.86,0.9,0.93,0.97,0.99,1.0,0.99,0.94,0.89,0.84,0.75,0.68,0.61,0.49,0.41,0.35,0.24,0.19,0.12,0.06,0.04,0.01,0.0,0.0,0.0,0.0,0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.0,0.0,0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.0],"on":[0.15,0.619],"seg":[[0.15,0.28],[0.28,0.41],[0.41,0.619]]},"tzm-000-010.mp3":{"dt":0.00998,"p":[-0.08,-0.11,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.13,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.13,-0.14,-0.15,-0.16,-0.17,-0.17,-0.18,-0.18,-0.17,-0.16,-0.15,-0.12,-0.1,-0.07,-0.02,0.02,0.07,0.11,0.14,0.15,0.16,0.15,0.14,0.13,0.12,0.11,0.1,0.09,0.08,0.07,0.07,0.06,0.06,0.06,0.05,0.05,0.05,0.06,0.05,0.03,0.02,-0.0,-0.02,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.02],"l":[0.0,0.0,0.0,0.0,0.01,0.01,0.0,0.01,0.01,0.01,0.01,0.01,0.02,0.04,0.08,0.13,0.18,0.22,0.27,0.32,0.35,0.38,0.41,0.44,0.45,0.48,0.49,0.5,0.51,0.51,0.51,0.51,0.52,0.54,0.56,0.57,0.58,0.58,0.6,0.63,0.65,0.67,0.74,0.8,0.83,0.85,0.9,0.94,0.96,0.97,1.0,1.0,0.99,0.96,0.95,0.97,0.97,0.94,0.91,0.89,0.84,0.76,0.69,0.63,0.56,0.42,0.3,0.21,0.13,0.08,0.06,0.04,0.03,0.03,0.02,0.02,0.02,0.02,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.0,0.01,0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.0,0.0,0.0,0.0],"on":[0.15,0.688],"seg":[[0.15,0.267],[0.267,0.384],[0.384,0.571],[0.571,0.688]]},"tzm-000-005.mp3":{"dt":0.00998,"p":[0.13,0.18,0.22,0.22,0.22,0.22,0.22,0.22,0.22,0.22,0.22,0.22,0.22,0.22,0.22,0.22,0.22,0.22,0.22,0.22,0.22,0.21,0.19,0.17,0.15,0.14,0.12,0.11,0.1,0.08,0.07,0.06,0.04,0.03,0.01,-0.0,-0.02,-0.03,-0.03,-0.04,-0.05,-0.05,-0.06,-0.06,-0.06,-0.06,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.07,-0.06,-0.04],"l":[0.0,0.0,0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.12,0.13,0.13,0.14,0.21,0.38,0.51,0.65,0.71,0.76,0.83,0.89,0.94,0.98,1.0,0.99,0.98,0.95,0.95,0.95,0.94,0.89,0.88,0.88,0.85,0.8,0.77,0.74,0.7,0.61,0.56,0.5,0.45,0.34,0.26,0.18,0.11,0.02,0.02,0.02,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.01,0.01,0.01],"on":[0.15,0.499],"seg":[[0.15,0.226],[0.226,0.301],[0.301,0.423],[0.423,0.499]]},"tzm-000-018.mp3":{"dt":0.00998,"p":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"l":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.03,0.07,0.09,0.1,0.1,0.15,0.25,0.33,0.35,0.36,0.36,0.36,0.36,0.37,0.36,0.35,0.36,0.38,0.43,0.48,0.53,0.58,0.64,0.68,0.72,0.77,0.79,0.81,0.84,0.88,0.89,0.92,0.95,0.97,1.0,0.99,1.0,0.99,0.98,0.95,0.91,0.83,0.74,0.67,0.59,0.52,0.43,0.33,0.23,0.12,0.07,0.04,0.02,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"on":[0.18,0.629],"seg":[[0.18,0.277],[0.277,0.375],[0.375,0.472],[0.472,0.629]]},"tzm-000-013.mp3":{"dt":0.00998,"p":[0.09,0.12,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.15,0.14,0.13,0.12,0.11,0.1,0.09,0.08,0.07,0.05,0.03,0.01,-0.0,-0.01,-0.02,-0.04,-0.05,-0.07,-0.09,-0.11,-0.13,-0.15,-0.17,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.18,-0.15,-0.11],"l":[0.0,0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.02,0.02,0.03,0.04,0.05,0.06,0.07,0.08,0.09,0.1,0.1,0.11,0.11,0.11,0.1,0.19,0.36,0.57,0.7,0.8,0.86,0.89,0.93,0.97,1.0,0.98,0.94,0.85,0.78,0.75,0.71,0.67,0.63,0.57,0.52,0.47,0.4,0.35,0.29,0.24,0.18,0.14,0.11,0.08,0.05,0.03,0.02,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.0],"on":[0.269,0.539],"seg":[[0.269,0.344],[0.344,0.464],[0.464,0.539]]},"tzm-000-023.mp3":{"dt":0.00998,"p":[0.05,0.07,0.08,0.08,0.08,0.08,0.08,0.08,0.08,0.08,0.08,0.08,0.08,0.08,0.08,0.08,0.08,0.07,0.06,0.05,0.03,0.02,0.01,0.0,-0.01,-0.02,-0.03,-0.06,-0.09,-0.15,-0.2,-0.24,-0.28,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.3,-0.24,-0.18],"l":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.02,0.06,0.25,0.45,0.59,0.7,0.8,0.88,0.93,0.98,1.0,0.98,0.93,0.86,0.75,0.67,0.52,0.42,0.31,0.18,0.13,0.11,0.08,0.06,0.05,0.04,0.03,0.02,0.01,0.01,0.01,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"on":[0.15,0.339],"seg":[[0.15,0.191],[0.191,0.232],[0.232,0.298],[0.298,0.339]]},"tzm-000-040.mp3":{"dt":0.00998,"p":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.01,0.01,0.02,0.02,0.01,0.01,0.01,0.0,-0.01,-0.02,-0.04,-0.06,-0.08,-0.11,-0.13,-0.14,-0.16,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.17,-0.13,-0.1],"l":[0.0,0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.02,0.03,0.28,0.48,0.62,0.72,0.81,0.88,0.93,0.96,1.0,1.0,0.96,0.88,0.8,0.7,0.61,0.53,0.45,0.38,0.26,0.16,0.07,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.0,0.01,0.0,0.0,0.0,0.0,0.0,0.02,0.03,0.04,0.04,0.04,0.05,0.05,0.05,0.05,0.04,0.03],"on":[0.14,0.339],"seg":[[0.14,0.183],[0.183,0.252],[0.252,0.296],[0.296,0.339]]},"tzm-000-037.mp3":{"dt":0.00998,"p":[0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.0,0.0,-0.0,-0.0,-0.01,-0.01,-0.01,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.02,-0.01],"l":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.08,0.13,0.18,0.23,0.28,0.32,0.35,0.37,0.39,0.4,0.42,0.41,0.38,0.36,0.33,0.29,0.26,0.23,0.2,0.16,0.12,0.08,0.07,0.07,0.16,0.33,0.54,0.63,0.74,0.81,0.89,0.93,0.98,1.0,0.98,0.92,0.85,0.78,0.68,0.6,0.49,0.42,0.32,0.25,0.18,0.08,0.04,0.02,0.02,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"on":[0.13,0.569],"seg":[[0.13,0.225],[0.225,0.321],[0.321,0.473],[0.473,0.569]]},"tzm-000-000.mp3":{"dt":0.00998,"p":[-0.37,-0.49,-0.62,-0.62,-0.62,-0.62,-0.62,-0.62,-0.62,-0.62,-0.62,-0.62,-0.62,-0.62,-0.62,-0.62,-0.62,-0.62,-0.61,-0.61,-0.59,-0.57,-0.54,-0.5,-0.42,-0.34,-0.26,-0.17,-0.1,-0.06,-0.04,-0.01,-0.0,0.0,0.01,0.02,0.02,0.03,0.02,0.02,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"l":[0.0,0.0,0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.04,0.06,0.09,0.12,0.17,0.21,0.27,0.3,0.35,0.39,0.44,0.49,0.6,0.7,0.75,0.87,0.96,1.0,0.99,0.97,0.95,0.94,0.88,0.8,0.71,0.59,0.4,0.34,0.33,0.31,0.25,0.12,0.11,0.1,0.1,0.05,0.02,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01],"on":[0.17,0.449],"seg":[[0.17,0.247],[0.247,0.371],[0.371,0.449]]},"tzm-000-020.mp3":{"dt":0.00998,"p":[-0.16,-0.21,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.26,-0.25,-0.24,-0.23,-0.22,-0.2,-0.19,-0.18,-0.17,-0.16,-0.13,-0.1,-0.07,-0.03,-0.0,0.02,0.03,0.04,0.04,0.05,0.05,0.05,0.06,0.06,0.06,0.06,0.06,0.06,0.06,0.06,0.05,0.04,0.03,0.01,-0.0,-0.02,-0.03,-0.03,-0.04,-0.04,-0.05,-0.05,-0.05,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.06,-0.05,-0.03],"l":[0.0,0.0,0.0,0.0,0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.02,0.02,0.02,0.03,0.03,0.03,0.04,0.04,0.05,0.05,0.19,0.3,0.37,0.43,0.48,0.53,0.63,0.7,0.78,0.84,0.86,0.89,0.9,0.92,0.95,0.95,0.95,0.93,0.91,0.9,0.94,0.93,0.89,0.88,0.87,0.88,0.94,0.95,0.96,0.97,0.95,0.97,1.0,1.0,0.95,0.9,0.85,0.78,0.72,0.66,0.6,0.54,0.48,0.41,0.36,0.3,0.22,0.2,0.16,0.11,0.08,0.07,0.05,0.03,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01],"on":[0.229,0.718],"seg":[[0.229,0.323],[0.323,0.474],[0.474,0.568],[0.568,0.718]]}};
+let cur=-1, raf=0, closeT=0, W=null, t0w=0, useClk=false;
+// 악센트: 글자 위에 따로 그린다 (Black Han Sans에 없는 글자 대신)
+const WACC={'à':['a','gr'],'ò':['o','gr'],'ù':['u','gr'],'ā':['a','mac'],'ō':['o','mac'],'ī':['i','mac'],'š':['s','car'],'č':['c','car'],'ž':['z','car'],'ȟ':['h','car'],'ṗ':['p','dot'],'ṫ':['t','dot'],'ñ':['n','til'],'ü':['u','uml']};
+const ASVG={gr:['0 0 100 120','<path d="M0 0H45L100 120H58Z"/>',.15,.18],mac:['0 0 100 24','<rect width="100" height="24"/>',.34,.08],
+  car:['0 0 100 60','<path d="M0 0H32L50 30L68 0H100L68 60H32Z"/>',.32,.19],dot:['0 0 100 100','<circle cx="50" cy="50" r="50"/>',.15,.15],
+  til:['0 0 100 40','<path d="M0 34C6 6 22 0 38 10S62 26 74 16 90 4 92 0H100C96 26 84 40 66 36S40 20 28 24 12 36 8 40Z"/>',.36,.14],
+  uml:['0 0 100 30','<circle cx="15" cy="15" r="15"/><circle cx="85" cy="15" r="15"/>',.36,.11]};
+const PF=new Set(['ŋ','ʻ']);
+let CH=[], base=0;
+// Black Han Sans 라틴 글자를 미리 불러둬야 글자 크기를 제대로 잰다
+const BHS_READY=document.fonts?document.fonts.load('400 100px "Black Han Sans"','abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'):Promise.resolve();
+function met(g,cs){ if(g.dataset.og){const o=OG[g.dataset.og], f=parseFloat(getComputedStyle(g).fontSize); return {asc:o.top/1000*f, iw:(o.x1-o.x0)/1000*f};}
+  cs.font=getComputedStyle(g).font; const m=cs.measureText(g.textContent); return {asc:m.actualBoundingBoxAscent, iw:m.actualBoundingBoxRight+m.actualBoundingBoxLeft}; }
+function remeasure(){ const cs=document.createElement('canvas').getContext('2d'); CH.forEach(c=>{ const m=met(c.g,cs); c.asc=m.asc; c.iw=m.iw; }); }
+function render(){
+  const x=ORDER[cur];
+  const chars=x.src?(x.cl||[...x.word.normalize('NFC')]):[x.L];
+  ww.style.fontSize='';
+  /* Black Han Sans에 없는 글자(IPA 등)가 하나라도 있으면 단어 전체를 Pretendard Black으로: 굵기를 한 가지로 */
+  const BHSOK=/^[A-Za-z0-9 '’\-.가-힣ㄱ-ㅣ]$/;
+  const pfw=chars.some(c=>[...c.normalize('NFC')].some(ch=>!BHSOK.test(ch)&&!WACC[ch]&&!OG[c]&&!PF.has(ch)));
+  ww.classList.toggle('pfw',pfw);
+  ww.innerHTML=chars.map((c,i)=>{ if(c===' ')return '<span class="sp"></span>';
+    const a=pfw?null:WACC[c], hl=!x.src||x.hl.includes(i);
+    return `<span class="c ${hl?'hl':''} ${PF.has(c)?'pf':''}" style="--d:${(i*.035).toFixed(3)}s"><i${OG[c]?` data-og="${c}"`:''}>${OG[c]?ogSvg(c):a?a[0]:c}</i>${a?`<svg class="ac" viewBox="${ASVG[a[1]][0]}" style="width:${ASVG[a[1]][2]}em;height:${ASVG[a[1]][3]}em">${ASVG[a[1]][1]}</svg>`:''}</span>`; }).join('');
+  const en=x.en&&x.en!==x.mean&&!/[가-힣]/.test(x.en)?`<span class="en">${x.en}</span>`:'';
+  wm.innerHTML=x.src?`${x.mean}${en}${x.note?`<span class="nt">${x.note}</span>`:''}`:`녹음 없음<span class="nt">아카이브에 남은 녹음 없음</span>`;
+  // 글자별로 녹음에서 소리 나는 구간 (지금 어디를 읽는지 강조할 때 씀)
+  W=x.src&&WP[x.src]?WP[x.src]:null; const n=chars.filter(c=>c!==' ').length; const SEG=W&&W.seg.length===n?W.seg:null;
+  // 화면 정가운데, 가로 84% · 세로 34% 안에
+  const cs=document.createElement('canvas').getContext('2d');
+  const fs0=innerHeight*.34; ww.style.fontSize=fs0+'px'; const rw=ww.getBoundingClientRect().width;
+  const fsz0=Math.min(fs0, fs0*innerWidth*.84/Math.max(1,rw)); ww.style.fontSize=fsz0+'px';
+  wm.style.top=`calc(50% + ${(fsz0*.5).toFixed(0)}px + 3.5vh)`;
+  CH=[...ww.querySelectorAll('.c')].map(el=>{ const g=el.querySelector('i'); const m=met(g,cs);
+    return {el,g,acc:el.querySelector('svg.ac'),hl:el.classList.contains('hl'),w0:el.getBoundingClientRect().width,iw:m.iw,asc:m.asc,sx:1,sy:1,vx:0,vy:0}; });
+  CH.forEach((c,i)=>{c.seg=SEG?SEG[i]:null; c.op=.25;});
+  const mk=document.createElement('span'); mk.style.cssText='display:inline-block;width:0;height:0;vertical-align:baseline';
+  if(CH[0]){ CH[0].g.appendChild(mk); base=mk.getBoundingClientRect().top-CH[0].el.getBoundingClientRect().top; mk.remove(); }
+  const fsz=parseFloat(ww.style.fontSize);
+  CH.forEach(c=>{ c.g.style.transformOrigin=`50% ${base}px`; c.gap=fsz*.07; });
+  document.querySelectorAll('.tile').forEach(el=>el.classList.toggle('on',el.dataset.id===x.id));
+  BHS_READY.then(()=>{ if(ORDER[cur]===x) remeasure(); });
+}
+// 녹음 소리 크기 (같은 출처일 때만 실시간 분석, 아니면 소리 길이에 맞춘 부드러운 곡선)
+let actx=null, an=null, buf=null, peak=.05, env=0;
+function ensureAn(){ if(actx||!/^https?:/.test(location.protocol))return;
+  try{ actx=new (window.AudioContext||window.webkitAudioContext)(); const sn=actx.createMediaElementSource(audio); an=actx.createAnalyser(); an.fftSize=1024; buf=new Float32Array(an.fftSize); sn.connect(an); an.connect(actx.destination);}catch(e){an=null;} }
+function level(){
+  if(audio.paused||audio.ended)return 0;
+  if(an){ an.getFloatTimeDomainData(buf); let s=0; for(const v of buf)s+=v*v; const r=Math.sqrt(s/buf.length); peak=Math.max(peak*.997,r); return Math.min(1,r/peak); }
+  const d=audio.duration||1, u=audio.currentTime/d; return Math.max(0,Math.sin(Math.PI*u))*.85;
+}
+let lastT=performance.now();
+function tick(){
+  const now=performance.now(), dt=Math.min(.05,(now-lastT)/1000); lastT=now;
+  const lv=level(); env+= (lv>env?.55:.12)*(lv-env);
+  // 지금 읽는 글자: 크게 튀어 오르고, 아직 안 읽은 글자는 흐리게, 읽은 글자는 진하게
+  const t=useClk?(performance.now()-t0w)/1000:(audio.ended?99:audio.currentTime);
+  const playing=useClk||!audio.paused||audio.ended;
+  CH.forEach(c=>{ let s1=1, lift=0, op=1;
+    if(c.seg&&playing&&t<90){ const [a,b]=c.seg, now=t>=a&&t<b; op=t>=a?1:.25; if(now){ s1=1.22+.12*env; lift=-.07; } }
+    else if(c.seg&&!playing) op=.25;
+    else if(!c.seg&&c.hl){ s1=1+.25*env; }
+    const K=260, C=15; c.vy+=(K*(s1-c.sy)-C*c.vy)*dt; c.sy+=c.vy*dt; c.sx=c.sy; c.ly=(c.ly||0)+(lift-(c.ly||0))*Math.min(1,dt*18);
+    c.op+=(op-c.op)*Math.min(1,dt*14);
+    const fz=parseFloat(ww.style.fontSize);
+    c.g.style.transform=`translateY(${(c.ly*fz).toFixed(1)}px) scale(${c.sy.toFixed(3)})`; c.g.style.opacity=c.op.toFixed(2); c.el.style.width=(c.w0*(1+(c.sy-1)*.6)).toFixed(1)+'px';
+    if(c.acc){ c.acc.style.opacity=c.op.toFixed(2); const h=c.acc.getBoundingClientRect().height; c.acc.style.transform=`translate(-50%,${(base-c.asc*c.sy+c.ly*fz-c.gap-h).toFixed(1)}px)`; } });
+  if(wv.classList.contains('on'))raf=requestAnimationFrame(tick);
+}
+function play(){
+  const x=ORDER[cur]; if(!x.src)return;
+  ensureAn(); if(actx&&actx.state==='suspended')actx.resume();
+  CH.forEach(c=>{c.sx=c.sy=1;c.vx=c.vy=0;}); clearTimeout(closeT); useClk=false;
+  audio.src=x.src; audio.currentTime=0; audio.play().catch(()=>{useClk=true; t0w=performance.now(); closeT=setTimeout(close,(W?W.on[1]:1)*1000+1000);});
+  last[x.id]=performance.now(); fade();
+}
+function open(i){
+  cur=(i+ORDER.length)%ORDER.length; audio.pause(); env=0; clearTimeout(closeT); sfxClick();
+  if(!ORDER[cur].src) closeT=setTimeout(close,1500);
+  wv.classList.remove('on'); render(); void wv.offsetWidth;
+  wv.classList.add('on'); wv.setAttribute('aria-hidden','false');
+  cancelAnimationFrame(raf); lastT=performance.now(); raf=requestAnimationFrame(tick);
+  setTimeout(play,280);
+}
+audio.addEventListener('ended',()=>{ clearTimeout(closeT); closeT=setTimeout(close,700); });   // 다 들려준 뒤 잠깐 있다가 저절로 닫힘
+function close(){ clearTimeout(closeT); wv.classList.remove('on'); wv.setAttribute('aria-hidden','true'); audio.pause(); cancelAnimationFrame(raf);
+  document.querySelectorAll('.tile').forEach(el=>el.classList.remove('on')); }
+ww.addEventListener('click',e=>{e.stopPropagation(); play();});   // 단어를 누르면 다시 듣기
+wv.addEventListener('click',close);                               // 바깥을 누르면 닫기
+addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(wv.classList.contains('on')){
+    if(e.key==='ArrowLeft')open(cur-1); else if(e.key==='ArrowRight')open(cur+1);
+    else if(e.key==='Escape')close(); else if(e.key===' '){e.preventDefault();play();}
+    return;
+  }
+  const i=ORDER.findIndex(v=>v.id===e.key.toLowerCase()); if(i>=0)open(i);
+});
+})();
+</script>
+<script>
+/* 읽을거리: 인사말에서 넘어오면(?r=1) 처음 한 번 띄우고, 제목 아래 버튼으로 다시 볼 수 있다 */
+(function(){
+  const RD={"h": "도시는 아랍어로", "p": [["왜 줄었나", "20세기 후반 모로코에서는 도시화가 빠르게 진행됐고, 도시에서는 대부분 아랍어를 첫 언어로 쓰게 됐다. 1980년대부터는 학교 수업 언어도 표준 아랍어였다."], ["지금", "화자가 약 310만 명으로 많은 편이지만, 정부 지원이 늘어난 뒤에도 인구 비율로는 계속 줄고 있다는 연구가 있다."], ["되살리기", "2001년 왕립 아마지그 문화원(IRCAM)이 세워졌고, 2011년 헌법은 아마지그어를 아랍어와 함께 공용어로 인정했다. 학교에서는 티피나그 문자로 가르치고, 아마지그어 방송과 교과서도 늘었다."]], "s": [["Lehigh Univ. Preserve", "https://preserve.lehigh.edu/system/files/derivatives/coverpage/424436.pdf"], ["Oxford ORA, Moroccan language politics", "https://ora.ox.ac.uk/objects/uuid:14594efd-48ac-4b1d-ae84-b05241f82f47/files/rcj82k7473"], ["Graybill, Univ. of Arizona (2019)", "https://repository.arizona.edu/handle/10150/631929"], ["Carnegie Endowment (2011)", "https://carnegieendowment.org/sada/2011/07/morocco-reforming-the-constitution-fragmenting-identities"], ["Williams, CEU (2014)", "https://www.etd.ceu.edu/2014/williams_alexa.pdf"]], "img": {"src": "rd_tzm.jpg", "cap": "중부 아틀라스 산골 마을", "by": "Hadraj Said", "lic": "CC BY-SA 3.0", "url": "https://commons.wikimedia.org/wiki/File:Talzemt.jpg"}}, rd=document.getElementById('rd'); if(!RD||!RD.p){ return; }
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  document.getElementById('rdn').textContent='중부 아틀라스 타마지트어';
+  document.getElementById('rdh').textContent=RD.h;
+  if(RD.img){ document.getElementById('rdi').style.backgroundImage='url("'+RD.img.src+'")';
+    const c=document.getElementById('rdc'); c.href=RD.img.url;
+    c.innerHTML='<b>'+esc(RD.img.cap)+'</b><br>사진 '+esc(RD.img.by)+' · '+esc(RD.img.lic)+' · 위키미디어 공용 (흑백 처리)'; }
+  document.getElementById('rdp').innerHTML=RD.p.map((x,i)=>`<div class="rp" style="transition-delay:${.15+i*.12}s"><b>${esc(x[0])}</b><p>${esc(x[1])}</p></div>`).join('');
+  document.getElementById('rds').innerHTML='<strong>자료</strong>'+RD.s.map(x=>`<a href="${esc(x[1])}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join(' · ');
+  function open(){ rd.classList.add('on'); rd.querySelector('.rr').scrollTop=0; }
+  function close(){ rd.classList.remove('on'); }
+  document.getElementById('rdgo').onclick=close;
+  addEventListener('keydown',e=>{ if(rd.classList.contains('on')&&(e.key==='Escape'||e.key==='Enter')){ e.preventDefault(); close(); } });
+  if(/[?&]r=1/.test(location.search)) open();   /* 인사말 다음엔 매번 띄운다 */
+  window.__openRead=open;
+})();
+</script>
+</body>
+</html>
